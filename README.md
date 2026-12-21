@@ -150,7 +150,7 @@ In resident mode, the process starts by itself at the first change. To have it r
 |---|---|
 | `Sources/TentureCore` | Commands, settings, history, locks, login agent, image decoding and preparation, picker logic, message format. No UI |
 | `Sources/tenture` | AppKit side: windows and transitions, the picker, the two modes, the command-line entry point |
-| `Tests` | Unit tests of `TentureCore`, and a script for the resident mode |
+| `Tests` | Unit tests of `TentureCore`, a script for the resident mode, and a benchmark |
 
 ```sh
 swift test                      # unit tests
@@ -162,7 +162,7 @@ The script ends in native mode with your settings restored. Run `tenture mode re
 
 How the resident works: the command decodes the image, sends the pixels through a local message port, then exits. The process keeps a single copy in graphics memory, shared by all screens. This keeps the image decoder's caches out of it.
 
-Decoding takes most of the time of a change. While a random wallpaper is animated, the command draws the next one and saves its pixels in `~/Library/Caches/Tenture/next-wallpaper`, usually 20 to 50 MB. The next `tenture random` then starts in about 30 ms instead of 170 (medians on an M3 Pro). Other changes decode their image when you ask for it.
+Decoding takes most of the time of a change. While a random wallpaper is animated, the command draws the next one and saves its pixels in `~/Library/Caches/Tenture/next-wallpaper`, usually 20 to 50 MB. The next `tenture random` then only has to read them. Other changes decode their image when you ask for it.
 
 Its logs are in the system log:
 
@@ -171,6 +171,40 @@ log show --last 1h --info --predicate 'subsystem == "local.tenture"'
 ```
 
 The histories are in `~/Library/Application Support/Tenture`.
+
+### Benchmarks
+
+```sh
+swift build -c release
+tenture stop
+swift -O Tests/Benchmark.swift
+tenture start
+```
+
+It animates the desktop for about two minutes. The images are generated from fixed seeds and the settings are its own, so each run does the same work. Your settings, history and images are not used. Do not change the wallpaper while it runs.
+
+Medians on an M3 Pro with macOS 27.3 and two displays (4448x2502 and 3024x1964), on 21 December 2026:
+
+| Measure | Before `b0e3719` | Since `203e506` |
+|---|---|---|
+| `random`, next image prepared | 147 ms (never prepared) | 58 ms |
+| `random`, nothing prepared | 140 ms | 129 ms |
+| `set`, 4K JPEG | 128 ms | 131 ms |
+| `set`, 4K PNG | 161 ms | 124 ms |
+| `set`, 24 MP JPEG | 268 ms | 253 ms |
+| `current` | 49 ms | 7 ms |
+| Resident memory after a change | 137 MB | 42 MB |
+| Resident CPU when idle | 0.00 % | 0.00 % |
+
+The times are those of the whole command, without the length of the animation. Between two runs of the same build, they moved by up to about 20 %, so compare several runs before you conclude anything from a small difference.
+
+To compare with another version, build it in its own folder and give its executable:
+
+```sh
+git worktree add ../tenture-old d4b2416
+swift build -c release --package-path ../tenture-old
+swift -O Tests/Benchmark.swift ../tenture-old/.build/release/tenture
+```
 
 ## Credits
 

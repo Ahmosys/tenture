@@ -15,6 +15,8 @@ package struct Settings: Codable {
     package var transition = Transition.random
     /// Length of the transition in seconds, from 0.1 to 5.
     package var duration = 1.1
+    /// Whether the resident also updates the hidden macOS wallpaper. `nil` means yes.
+    package var syncNative: Bool?
 
     /// Create the default settings.
     package init() {}

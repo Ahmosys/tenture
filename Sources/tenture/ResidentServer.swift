@@ -21,6 +21,8 @@ private final class Desktop {
     private var stages = [Stage]()
     /// Decoded wallpapers by path, kept to redraw them when the displays change.
     private var images = [String: IOSurface]()
+    /// Pending update of the macOS wallpaper, replaced by each new change.
+    private var nativeSync: Task<Void, Never>?
 
     /// IDs of the displays a request must cover.
     var displays: Set<String> { Set(stages.map(\.screen.displayID)) }
@@ -44,6 +46,7 @@ private final class Desktop {
             old.forEach { $0.window.orderOut(nil) }
         }
         paths = restored
+        scheduleNativeSync()
         log.info("Rebuilt \(self.stages.count) display(s)")
     }
 
@@ -61,12 +64,46 @@ private final class Desktop {
     func show(_ request: RenderRequest, images: [String: IOSurface], generation: Int,
               done: @escaping () -> Void) -> Bool {
         guard generation == self.generation else { return false }
+        nativeSync?.cancel()
         paths = request.paths
         self.images = images
         Stage.transition(stages, effect: request.effect, seconds: request.seconds,
-                         contents: { images[request.paths[$0.screen.displayID]!]! }, done: done)
+                         contents: { images[request.paths[$0.screen.displayID]!]! }) {
+            done()
+            self.scheduleNativeSync()
+        }
         for stage in stages where !stage.window.isVisible { stage.window.orderFrontRegardless() }
         return true
+    }
+
+    /// Update the macOS wallpaper once changes have settled.
+    ///
+    /// macOS keeps its own wallpaper below the stages. The login screen shows it, and so do apps that
+    /// hide the desktop icons during a capture. The call blocks the main thread and can make the menu
+    /// bar blink, so it waits for a quiet moment instead of running at each change.
+    func scheduleNativeSync() {
+        nativeSync?.cancel()
+        guard !paths.isEmpty else { return }
+        nativeSync = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { syncNative() }
+        }
+    }
+
+    /// Set the macOS wallpaper of the screens where it differs from the one shown.
+    private func syncNative() {
+        do {
+            // Read each time, so that editing the settings needs no restart.
+            guard try load(Files.config, fallback: Settings()).syncNative ?? true else { return }
+            for stage in stages {
+                guard let path = paths[stage.screen.displayID],
+                      NSWorkspace.shared.desktopImageURL(for: stage.screen)?.path != path else { continue }
+                try NSWorkspace.shared.setDesktopImageURL(URL(fileURLWithPath: path), for: stage.screen, options: [:])
+                log.info("Updated the macOS wallpaper of display \(stage.screen.displayID, privacy: .public)")
+            }
+        } catch {
+            log.error("Cannot update the macOS wallpaper: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }
 
@@ -125,6 +162,11 @@ func serve() throws -> Never {
     _ = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { _ in
         MainActor.assumeIsolated { Desktop.shared.rebuild() }
+    }
+    // Each Space can have its own macOS wallpaper, and only the active one can be updated.
+    _ = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification,
+                                                          object: nil, queue: .main) { _ in
+        MainActor.assumeIsolated { Desktop.shared.scheduleNativeSync() }
     }
     guard let port = CFMessagePortCreateLocal(nil, residentPortName as CFString, receive, nil, nil)
     else { throw TentureError.residentDidNotStart }

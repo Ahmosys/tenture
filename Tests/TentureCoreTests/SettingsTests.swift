@@ -18,7 +18,9 @@ struct SettingsTests {
             let text = try String(contentsOf: file, encoding: .utf8)
             #expect(text.contains(#""note" : "mine""#))
             #expect(text.contains(#""duration" : 1.1,"#))
-            #expect(try load(file, fallback: Settings()).mode == .resident)
+            let saved = try load(file, fallback: Settings())
+            #expect(saved.mode == .resident)
+            #expect(saved.syncNative == nil)
         }
     }
 

@@ -72,8 +72,9 @@ If you call `tenture` several times during a transition, only the last call runs
 - `directory` is searched with its subfolders for JPEG, PNG, HEIC and WebP files.
 - `exclude` lists top-level folders to ignore. `pick` and `set` can still use them.
 - `mode` is added by `tenture mode`.
+- `syncNative` is optional. Set it to `false` to leave the macOS wallpaper alone in resident mode.
 
-A file must contain the four keys above.
+A file must contain the four keys of the example.
 
 ## Modes
 
@@ -82,11 +83,13 @@ A file must contain the four keys above.
 | Who draws the wallpaper | Tenture, in a window below the Finder icons | macOS |
 | Background process | Yes, about 85 MB | None |
 | Transitions | Smooth | Can stutter with large images |
-| macOS wallpaper setting | Unchanged | Updated |
+| macOS wallpaper setting | Updated 1 second after the last change | Updated during the transition |
 
 The memory figure was measured with a 4K-class and a Retina display. It depends on the size of the images.
 
-In resident mode, the process starts by itself at the first change. After a login, the macOS wallpaper stays visible until then. The login screen keeps showing it too.
+In resident mode, the process starts by itself at the first change. After a login, the macOS wallpaper stays visible until then.
+
+macOS always keeps its own wallpaper below the one Tenture draws. The login screen uses it, and so do some screenshot tools when they hide the desktop icons. This is why the resident updates it too. If your Spaces have different wallpapers, each one is updated when you visit it.
 
 `tenture start` and `tenture stop` are shortcuts for the two modes, and `tenture status` shows the active one.
 

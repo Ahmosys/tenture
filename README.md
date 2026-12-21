@@ -7,6 +7,7 @@ Tenture picks an image from a folder and reveals it on every screen with a trans
 - Four transitions: `grow` (a circle opening from the pointer), `wipe`, `slide` and `fade`
 - Random draws that show every image once before repeating
 - A history, to go back to earlier wallpapers
+- A picker with thumbnails, driven from the keyboard
 - Two modes: a background process for smooth changes, or the native macOS wallpaper
 - No third-party dependencies
 
@@ -31,7 +32,7 @@ exec "/path/to/tenture/.build/release/tenture" "$@"
 tenture random                          # random wallpaper
 tenture random --collection nature      # from one top-level folder
 tenture previous                        # back to the previous wallpaper
-tenture pick                            # choose a file in a dialog
+tenture pick                            # choose an image in the picker
 tenture set ~/Pictures/walls/lake.jpg   # show a given file
 ```
 
@@ -49,12 +50,25 @@ Other commands:
 |---|---|
 | `tenture current` | Wallpaper of each screen |
 | `tenture history` | Earlier wallpapers, latest first |
-| `tenture list [--collection NAME]` | Images available to `random` |
+| `tenture list [--collection NAME]` | Images available to `random` and `pick` |
 | `tenture mode [resident\|native]` | Show or change the mode |
 | `tenture preview` | Loop over the transitions in a window, until Esc |
 | `tenture demo` | Play the transitions over the desktop, without changing the wallpaper |
 
 If you call `tenture` several times during a transition, only the last call runs next.
+
+### Picker
+
+`tenture pick` opens a panel with the images of the library, on the screen of the pointer. The current wallpaper is selected.
+
+| Key | Effect |
+|---|---|
+| Letters | Search in names and folders. Several words must all match |
+| Arrows | Move the selection |
+| Return, or a click | Apply |
+| Esc, or a click elsewhere | Close |
+
+Thumbnails are created the first time they are displayed, then kept in `~/Library/Caches/Tenture`. You can delete this folder at any time.
 
 ## Settings
 
@@ -70,7 +84,7 @@ If you call `tenture` several times during a transition, only the last call runs
 ```
 
 - `directory` is searched with its subfolders for JPEG, PNG, HEIC and WebP files.
-- `exclude` lists top-level folders to ignore. `pick` and `set` can still use them.
+- `exclude` lists top-level folders to ignore. `set` can still use them.
 - `mode` is added by `tenture mode`.
 - `syncNative` is optional. Set it to `false` to leave the macOS wallpaper alone in resident mode.
 
@@ -103,8 +117,8 @@ macOS always keeps its own wallpaper below the one Tenture draws. The login scre
 
 | Path | Content |
 |---|---|
-| `Sources/TentureCore` | Commands, settings, history, change lock, image decoding, message format. No UI |
-| `Sources/tenture` | AppKit side: windows and transitions, the two modes, the command-line entry point |
+| `Sources/TentureCore` | Commands, settings, history, locks, image decoding, picker logic, message format. No UI |
+| `Sources/tenture` | AppKit side: windows and transitions, the picker, the two modes, the command-line entry point |
 | `Tests` | Unit tests of `TentureCore`, and a script for the resident mode |
 
 ```sh

@@ -19,7 +19,7 @@ package enum Selection: Equatable {
     case random(collection: String?)
     /// The wallpapers shown before the current ones.
     case previous
-    /// A file chosen in a dialog.
+    /// An image chosen in the picker.
     case pick
     /// A given file.
     case set(URL)

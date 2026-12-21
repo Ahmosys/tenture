@@ -1,5 +1,4 @@
 import AppKit
-import UniformTypeIdentifiers
 import TentureCore
 
 /// Locations of the settings and of the saved history.
@@ -13,6 +12,8 @@ nonisolated enum Files {
     static let nativeHistory = storage.appendingPathComponent("history.json")
     /// History of the running resident, seeded from `nativeHistory` when it starts.
     static let residentHistory = storage.appendingPathComponent("resident-history.json")
+    /// Thumbnails of the picker. macOS or the user can delete them.
+    static let thumbnails = home.appendingPathComponent("Library/Caches/Tenture/thumbnails")
 }
 
 /// Write a history to disk atomically, creating its folder when needed.
@@ -72,14 +73,12 @@ func currentWallpapers(_ resident: ResidentClient?, screens: [NSScreen]) throws 
     return current
 }
 
-/// Ask for an image with the macOS file dialog. Returns `nil` when it is cancelled.
-func pickFile(in directory: URL) -> URL? {
-    let panel = NSOpenPanel()
-    panel.directoryURL = directory
-    panel.allowedContentTypes = [.image]
-    panel.prompt = "Apply"
-    NSApplication.shared.activate(ignoringOtherApps: true)
-    return panel.runModal() == .OK ? panel.url : nil
+/// Let the user choose an image of the library. Returns `nil` when they cancel, or when a picker is already open.
+func pickFile(_ settings: Settings) throws -> URL? {
+    let wallpapers = settings.images().map { Wallpaper($0, in: settings.root) }
+    guard !wallpapers.isEmpty else { throw TentureError.noImages(directory: settings.root.path) }
+    let current = try currentWallpapers(ResidentClient(), screens: connectedScreens())
+    return try ChangeQueue.withPickerLock(in: Files.storage) { try pickWallpaper(wallpapers, current: current) } ?? nil
 }
 
 /// Choose the next wallpaper and show it with the active mode.
@@ -190,7 +189,7 @@ func run(_ command: Command) throws {
         connectApp()
         let settings = try load(Files.config, fallback: Settings())
         if selection == .pick {
-            guard let file = pickFile(in: settings.root) else { return }
+            guard let file = try pickFile(settings) else { return }
             selection = .set(file)
         }
         if options.dryRun {

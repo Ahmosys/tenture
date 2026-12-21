@@ -1,0 +1,54 @@
+import Foundation
+import Testing
+@testable import TentureCore
+
+struct GalleryTests {
+    private let root = URL(fileURLWithPath: "/walls")
+
+    private func gallery(_ paths: [String], selected: String? = nil, columns: Int = 4) -> Gallery {
+        Gallery(paths.map { Wallpaper(root.appendingPathComponent($0), in: root) },
+                selected: selected.map { root.appendingPathComponent($0).path }, columns: columns)
+    }
+
+    @Test func `describes nested and root images`() {
+        let nested = Wallpaper(URL(fileURLWithPath: "/walls/nature/alps/lake.v2.jpg"), in: root)
+        #expect(nested.name == "lake.v2")
+        #expect(nested.folder == "nature/alps")
+        #expect(Wallpaper(URL(fileURLWithPath: "/walls/a.png"), in: root).folder == "")
+    }
+
+    @Test(arguments: [
+        ("", 3), ("foret", 1), ("NATURE", 2), ("nature lac", 1), ("  lac  ", 1), ("jpg", 0), ("nature city", 0),
+    ])
+    func `searches words in names and folders`(query: String, count: Int) {
+        var gallery = gallery(["nature/Forêt.jpg", "nature/lac.jpg", "city/night.jpg"])
+        gallery.query = query
+        #expect(gallery.visible.count == count)
+        #expect((gallery.selection == nil) == (count == 0))
+    }
+
+    @Test func `keeps the selection while it matches`() {
+        var gallery = gallery(["a/one.jpg", "a/two.jpg", "b/three.jpg"], selected: "a/two.jpg")
+        #expect(gallery.selection?.name == "two")
+        gallery.query = "t"
+        #expect(gallery.selection?.name == "two")
+        gallery.query = "three"
+        #expect(gallery.selection?.name == "three")
+    }
+
+    /// Six images in rows of four: 0 1 2 3 / 4 5
+    @Test(arguments: [
+        (0, .left, 0), (0, .up, 0), (3, .right, 4), (5, .right, 5), (1, .down, 5), (3, .down, 5), (4, .down, 4), (5, .up, 1),
+    ] as [(Int, Gallery.Direction, Int)])
+    func `moves inside the grid`(start: Int, direction: Gallery.Direction, end: Int) {
+        var gallery = gallery((0..<6).map { "\($0).jpg" }, selected: "\(start).jpg")
+        gallery.move(direction)
+        #expect(gallery.selection?.name == "\(end)")
+    }
+
+    @Test func `moving in an empty grid does nothing`() {
+        var gallery = gallery([])
+        gallery.move(.down)
+        #expect(gallery.selection == nil)
+    }
+}

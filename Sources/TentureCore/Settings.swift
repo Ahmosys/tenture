@@ -9,7 +9,7 @@ package struct Settings: Codable {
     package var mode: WallpaperMode?
     /// Folder of the wallpapers. `~` is expanded.
     package var directory = "~/Pictures/walls"
-    /// Top-level folders that random and list ignore.
+    /// Top-level folders that random, pick and list ignore.
     package var exclude = ["iphone-17", "avatars"]
     /// Transition used when the command gives none.
     package var transition = Transition.random

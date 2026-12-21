@@ -32,6 +32,21 @@ package enum ChangeQueue {
         return try body()
     }
 
+    /// Run `body` unless another process is already in it, so that only one picker is open.
+    ///
+    /// - Returns: The result of `body`, or `nil` when the lock is taken.
+    package static func withPickerLock<T>(in directory: URL, _ body: () throws -> T) throws -> T? {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let fd = open(directory.appendingPathComponent("picker.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw lastError() }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            if errno == EWOULDBLOCK { return nil }
+            throw lastError()
+        }
+        return try body()
+    }
+
     /// Convert `errno` to a Swift error.
     private static func lastError() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
 }

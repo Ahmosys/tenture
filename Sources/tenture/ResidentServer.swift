@@ -65,15 +65,29 @@ private final class Desktop {
               done: @escaping () -> Void) -> Bool {
         guard generation == self.generation else { return false }
         nativeSync?.cancel()
+        let replaced = Array(self.images.values)
         paths = request.paths
         self.images = images
         Stage.transition(stages, effect: request.effect, seconds: request.seconds,
                          contents: { images[request.paths[$0.screen.displayID]!]! }) {
             done()
             self.scheduleNativeSync()
+            self.discard(replaced)
         }
         for stage in stages where !stage.window.isVisible { stage.window.orderFrontRegardless() }
         return true
+    }
+
+    /// Free the memory of wallpapers that are no longer drawn.
+    ///
+    /// The window server can keep the surface of a removed layer until a later change, and its memory counts
+    /// for this process. Emptying the surface frees it anyway.
+    private func discard(_ surfaces: [IOSurface]) {
+        Task {
+            // Let the window server draw a frame without the old layers first.
+            try? await Task.sleep(for: .milliseconds(100))
+            for surface in surfaces { surface.setPurgeable(.purgeableEmpty, oldState: nil) }
+        }
     }
 
     /// Update the macOS wallpaper once changes have settled.

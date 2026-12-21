@@ -114,7 +114,7 @@ A change to this file applies to the next wallpaper change, without restarting a
 | | `resident` | `native` |
 |---|---|---|
 | Who draws the wallpaper | Tenture, in a window below the Finder icons | macOS |
-| Background process | Yes, usually 60 to 130 MB | None |
+| Background process | Yes, usually 30 to 90 MB | None |
 | Transitions | Smooth | Can stutter with large images |
 | macOS wallpaper setting | Updated 1 second after the last change | Updated during the transition |
 

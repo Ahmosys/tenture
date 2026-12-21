@@ -1,10 +1,17 @@
 import Darwin
 import Foundation
 
+/// Makes wallpaper changes from separate processes run one at a time.
 package enum ChangeQueue {
-    // Run body while holding the lock, or return nil when a newer request
-    // replaced this one. The lock is scoped to the call instead of an object's
-    // deinit, and the kernel releases it if the process exits inside body.
+    /// Run a change while holding the lock shared by all processes.
+    ///
+    /// While a change is running, only the latest waiting request is kept. The lock is scoped to the call
+    /// instead of an object's `deinit`, and the kernel releases it if the process exits inside `body`.
+    ///
+    /// - Parameters:
+    ///   - directory: Folder of the lock file, created when missing.
+    ///   - body: The change to run.
+    /// - Returns: The result of `body`, or `nil` when a newer request replaced this one.
     package static func withLatestRequest<T>(in directory: URL, _ body: () throws -> T) throws -> T? {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let fd = open(directory.appendingPathComponent("running.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
@@ -25,5 +32,6 @@ package enum ChangeQueue {
         return try body()
     }
 
+    /// Convert `errno` to a Swift error.
     private static func lastError() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
 }

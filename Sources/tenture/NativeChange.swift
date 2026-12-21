@@ -1,8 +1,16 @@
 import AppKit
 import TentureCore
 
-// Let macOS own the wallpaper: cover the desktop with its current image, animate
-// to the new one and update the native setting underneath.
+/// Change the wallpaper macOS itself displays, hiding the switch behind an animation.
+///
+/// Each screen is covered with its current image, animated to the new one, and the native setting is
+/// updated underneath. A failed screen does not roll back the others.
+///
+/// - Parameters:
+///   - request: Wallpaper of each display, with the effect and its duration.
+///   - current: Wallpapers shown before the change.
+///   - screens: Screens to update.
+///   - save: Persists the history. Called only when every screen was updated.
 func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [NSScreen],
                     save: () throws -> Void) async throws {
     let images = await decodeImages(Set(request.paths.values).union(current.values), filling: pixelSize(screens))
@@ -24,6 +32,7 @@ func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [
 
     var failures = [String]()
     var updated = ContinuousClock.now
+    /// Set the native wallpaper of one screen and collect its error, if any.
     func applyNative(_ stage: Stage) {
         let url = URL(fileURLWithPath: request.paths[stage.screen.displayID]!)
         do { try NSWorkspace.shared.setDesktopImageURL(url, for: stage.screen, options: [:]) }

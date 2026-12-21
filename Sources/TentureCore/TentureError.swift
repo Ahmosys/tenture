@@ -1,5 +1,6 @@
 import Foundation
 
+/// Everything that can go wrong, with the context needed to explain it.
 package enum TentureError: Error, Equatable, LocalizedError {
     case usage
     case unreadable(path: String, reason: String)
@@ -18,6 +19,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
     case nativeChangeFailed([String])
     case animationTimedOut
 
+    /// Message shown to the user.
     package var errorDescription: String? {
         switch self {
         case .usage: Command.usage

@@ -1,4 +1,6 @@
 #!/bin/sh
+# End-to-end check of the resident mode on the real desktop.
+# Needs a release build and native mode. Restores config.json on exit.
 set -eu
 tenture=.build/release/tenture
 test "$("$tenture" status)" = Native

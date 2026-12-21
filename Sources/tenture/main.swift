@@ -2,29 +2,43 @@ import AppKit
 import UniformTypeIdentifiers
 import TentureCore
 
+/// Locations of the settings and of the saved history.
 nonisolated enum Files {
     private static let home = FileManager.default.homeDirectoryForCurrentUser
+    /// User settings, editable by hand.
     static let config = home.appendingPathComponent(".config/tenture/config.json")
+    /// Folder holding the histories and the change lock.
     static let storage = home.appendingPathComponent("Library/Application Support/Tenture")
+    /// History of the changes made in native mode.
     static let nativeHistory = storage.appendingPathComponent("history.json")
+    /// History of the running resident, seeded from `nativeHistory` when it starts.
     static let residentHistory = storage.appendingPathComponent("resident-history.json")
 }
 
+/// Write a history to disk atomically, creating its folder when needed.
 func save(_ history: History, to file: URL) throws {
     try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     try JSONEncoder().encode(history).write(to: file, options: .atomic)
 }
 
+/// Print an error to stderr and exit with status 1.
 func fail(_ error: any Error) -> Never {
     FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
     exit(1)
 }
 
+/// Connect the process to the window server, which AppKit needs to read screens and open windows.
+///
+/// - Parameter policy: `.accessory` keeps the process out of the Dock.
 func connectApp(_ policy: NSApplication.ActivationPolicy = .accessory) {
     NSApplication.shared.setActivationPolicy(policy)
 }
 
-// Run the AppKit event loop until the operation ends, then exit the process.
+/// Run the AppKit event loop until an operation ends, then exit the process.
+///
+/// - Parameters:
+///   - timeout: Exit with an error after this delay. `nil` waits forever.
+///   - operation: Work to run on the main actor. A thrown error exits with status 1.
 func runApp(timeout: Duration? = nil, _ operation: @escaping () async throws -> Void) -> Never {
     Task {
         do { try await operation() } catch { fail(error) }
@@ -40,12 +54,16 @@ func runApp(timeout: Duration? = nil, _ operation: @escaping () async throws -> 
     exit(0)
 }
 
+/// Return the connected screens, or throw when there is no desktop session.
 func connectedScreens() throws -> [NSScreen] {
     let screens = NSScreen.screens
     guard !screens.isEmpty else { throw TentureError.noDisplay }
     return screens
 }
 
+/// Return the wallpaper shown on each screen.
+///
+/// Screens the resident does not draw on fall back to the native macOS wallpaper.
 func currentWallpapers(_ resident: ResidentClient?, screens: [NSScreen]) throws -> Snapshot {
     var current = try resident?.snapshot() ?? Snapshot()
     for screen in screens where current[screen.displayID] == nil {
@@ -54,6 +72,7 @@ func currentWallpapers(_ resident: ResidentClient?, screens: [NSScreen]) throws 
     return current
 }
 
+/// Ask for an image with the macOS file dialog. Returns `nil` when it is cancelled.
 func pickFile(in directory: URL) -> URL? {
     let panel = NSOpenPanel()
     panel.directoryURL = directory
@@ -63,6 +82,14 @@ func pickFile(in directory: URL) -> URL? {
     return panel.runModal() == .OK ? panel.url : nil
 }
 
+/// Choose the next wallpaper and show it with the active mode.
+///
+/// In resident mode this returns once the animation is over. In native mode it exits the process.
+///
+/// - Parameters:
+///   - selection: What to show. `.pick` must already be resolved to a file.
+///   - options: Command-line values, which win over the settings.
+///   - settings: Settings loaded from `Files.config`.
 func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings) throws {
     let seconds = try validDuration(options.duration ?? settings.duration)
     let effect = (options.transition ?? settings.transition).resolved()
@@ -77,6 +104,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     let current = try currentWallpapers(resident, screens: screens)
     var history = try load(historyFile, fallback: History())
 
+    /// Show the same file on every connected screen.
     func onEveryScreen(_ file: URL) -> Snapshot {
         Dictionary(screens.map { ($0.displayID, file.path) }) { first, _ in first }
     }
@@ -118,6 +146,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     }
 }
 
+/// Execute a parsed command.
 func run(_ command: Command) throws {
     switch command {
     case .help:

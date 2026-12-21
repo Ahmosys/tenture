@@ -1,28 +1,41 @@
 import Foundation
 
+/// Animations that reveal a new wallpaper.
 package enum Effect: String, CaseIterable, Codable, Sendable { case grow, wipe, slide, fade }
 
+/// An effect, or a random one chosen at each change.
 package enum Transition: String, Codable, Sendable {
     case random, grow, wipe, slide, fade
 
-    // Every case except random shares its name with an effect.
+    /// Return the effect to play.
+    ///
+    /// Every case except `random` shares its name with an effect.
     package func resolved() -> Effect { Effect(rawValue: rawValue) ?? Effect.allCases.randomElement()! }
 }
 
+/// Which wallpaper a change should show.
 package enum Selection: Equatable {
+    /// A random image, optionally from one top-level folder.
     case random(collection: String?)
+    /// The wallpapers shown before the current ones.
     case previous
+    /// A file chosen in a dialog.
     case pick
+    /// A given file.
     case set(URL)
 }
 
+/// Command-line options of a change. `nil` means: use the settings.
 package struct ChangeOptions: Equatable {
-    // nil means: use the settings.
+    /// Transition to play.
     package var transition: Transition?
+    /// Length of the transition in seconds.
     package var duration: Double?
+    /// Choose and decode the image without showing it.
     package var dryRun = false
 }
 
+/// A command line, parsed and validated.
 package enum Command: Equatable {
     case change(Selection, ChangeOptions)
     case list(collection: String?)
@@ -30,6 +43,7 @@ package enum Command: Equatable {
     case showMode
     case setMode(WallpaperMode)
 
+    /// Help text.
     package static let usage = """
     tenture random [--collection NAME] | previous | pick | set PATH
             [--transition grow|wipe|slide|fade|random] [--duration 0.1...5] [--dry-run]
@@ -38,6 +52,9 @@ package enum Command: Equatable {
     Settings: ~/.config/tenture/config.json
     """
 
+    /// Parse the arguments that follow the executable name. No argument means `preview`.
+    ///
+    /// - Throws: `TentureError.usage` for an unknown command or option, `.invalidDuration` for a duration out of range.
     package init(arguments: [String]) throws(TentureError) {
         var rest = arguments[...]
         let name = rest.popFirst() ?? "preview"
@@ -89,6 +106,13 @@ package enum Command: Equatable {
         guard rest.isEmpty else { throw .usage }
     }
 
+    /// Parse the options shared by all changes.
+    ///
+    /// - Parameters:
+    ///   - rest: Remaining arguments, consumed entirely.
+    ///   - allowed: Whether `--collection` is accepted.
+    ///   - defaults: Values already read from the older positional syntax.
+    /// - Returns: The options, and the collection when given.
     private static func options(_ rest: inout ArraySlice<String>, collection allowed: Bool = false,
                                 defaults: ChangeOptions = ChangeOptions()) throws(TentureError) -> (ChangeOptions, String?) {
         var options = defaults
@@ -109,17 +133,20 @@ package enum Command: Equatable {
         return (options, collection)
     }
 
+    /// Parse the name of a transition.
     private static func transition(_ value: String) throws(TentureError) -> Transition {
         guard let transition = Transition(rawValue: value) else { throw .usage }
         return transition
     }
 
+    /// Parse a duration in seconds.
     private static func duration(_ value: String) throws(TentureError) -> Double {
         guard let seconds = Double(value) else { throw .usage }
         return try validDuration(seconds)
     }
 }
 
+/// Return the duration, or throw when it is outside 0.1 to 5 seconds.
 package func validDuration(_ seconds: Double) throws(TentureError) -> Double {
     guard (0.1...5).contains(seconds) else { throw .invalidDuration(seconds) }
     return seconds

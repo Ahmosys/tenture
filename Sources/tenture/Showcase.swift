@@ -1,12 +1,16 @@
 import AppKit
 import TentureCore
 
+/// Pick one random image per effect from the library.
 private func samples(_ settings: Settings) throws -> [String] {
     let paths = settings.images().shuffled().prefix(Effect.allCases.count).map(\.path)
     guard !paths.isEmpty else { throw TentureError.noImages(directory: settings.root.path) }
     return paths
 }
 
+/// Play one effect on the given stages and wait for it to finish.
+///
+/// - Parameter index: Position in `Effect.allCases`, also used to choose the image.
 private func play(_ index: Int, on stages: [Stage], paths: [String], size: CGSize, seconds: Double) async throws {
     let path = paths[index % paths.count]
     guard let image = await decodeImages([path], filling: size)[path] else { throw TentureError.cannotDecode(path: path) }
@@ -17,7 +21,7 @@ private func play(_ index: Int, on stages: [Stage], paths: [String], size: CGSiz
     print("Completed \(effect.rawValue) on \(stages.count) display(s)")
 }
 
-// Play every effect once over the desktop, without changing any setting.
+/// Play every effect once over the desktop, without changing any setting.
 func demo(_ settings: Settings, screens: [NSScreen], seconds: Double) async throws {
     let paths = try samples(settings)
     let stages = screens.map { Stage($0, kind: .desktop) }
@@ -30,7 +34,7 @@ func demo(_ settings: Settings, screens: [NSScreen], seconds: Double) async thro
     await Stage.fadeOut(stages, seconds: 0.45)
 }
 
-// Loop over the effects in a window until it is closed.
+/// Loop over the effects in a window until it is closed.
 func preview(_ settings: Settings, seconds: Double) async throws {
     guard let screen = NSScreen.main else { throw TentureError.noDisplay }
     let paths = try samples(settings)

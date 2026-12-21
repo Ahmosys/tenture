@@ -1,26 +1,64 @@
 # Tenture
 
-Native macOS wallpaper transitions, in Swift 6. Build with `swift build -c release` and test with `swift test`. The personal wrapper `~/.config/scripts/tenture` runs the release binary.
+Animated wallpaper changes for macOS, from the command line.
 
-- `Sources/TentureCore`: commands, settings, history, change queue, image decoding and the resident's message format. No UI, covered by the tests.
-- `Sources/tenture`: AppKit side, isolated to the main actor. `Stage` draws and animates, `NativeChange` and `ResidentServer` are the two modes, `ResidentClient` starts and calls the resident.
+Tenture picks an image from a folder and reveals it on every screen with a transition, in the spirit of [awww](https://codeberg.org/LGFae/awww) on Linux. *Tenture* is French for a wall hanging.
+
+- Four transitions: `grow` (a circle opening from the pointer), `wipe`, `slide` and `fade`
+- Random draws that show every image once before repeating
+- A history, to go back to earlier wallpapers
+- Two modes: a background process for smooth changes, or the native macOS wallpaper
+- No third-party dependencies
+
+## Install
+
+Requires macOS 14 or later and a Swift 6.2 toolchain. The Xcode Command Line Tools are enough.
 
 ```sh
-tenture random
-tenture random --collection natures --transition grow --duration 1.2
-tenture previous
-tenture pick
-tenture current
-tenture history
-tenture list --collection catppuccin
-tenture set "/path/to/image.jpg" --transition wipe --dry-run
-tenture demo
-tenture preview
+swift build -c release
 ```
 
-Preview loops until Escape. Demo temporarily overlays all screens for about nine seconds. Neither writes wallpaper settings.
+The executable is `.build/release/tenture`. To call it from anywhere, put a small script named `tenture` in a folder of your `PATH`:
 
-Settings live in ~/.config/tenture/config.json. Defaults:
+```sh
+#!/bin/sh
+exec "/path/to/tenture/.build/release/tenture" "$@"
+```
+
+## Usage
+
+```sh
+tenture random                          # random wallpaper
+tenture random --collection nature      # from one top-level folder
+tenture previous                        # back to the previous wallpaper
+tenture pick                            # choose a file in a dialog
+tenture set ~/Pictures/walls/lake.jpg   # show a given file
+```
+
+These four commands accept:
+
+| Option | Effect |
+|---|---|
+| `--transition NAME` | `grow`, `wipe`, `slide`, `fade` or `random` |
+| `--duration SECONDS` | From 0.1 to 5 |
+| `--dry-run` | Choose and decode the image without showing it |
+
+Other commands:
+
+| Command | Effect |
+|---|---|
+| `tenture current` | Wallpaper of each screen |
+| `tenture history` | Earlier wallpapers, latest first |
+| `tenture list [--collection NAME]` | Images available to `random` |
+| `tenture mode [resident\|native]` | Show or change the mode |
+| `tenture preview` | Loop over the transitions in a window, until Esc |
+| `tenture demo` | Play the transitions over the desktop, without changing the wallpaper |
+
+If you call `tenture` several times during a transition, only the last call runs next.
+
+## Settings
+
+`~/.config/tenture/config.json`. Without this file, the defaults are:
 
 ```json
 {
@@ -31,26 +69,59 @@ Settings live in ~/.config/tenture/config.json. Defaults:
 }
 ```
 
-Random scans recursively for JPEG, PNG, HEIC and WebP files. Exclusions and collections refer to top-level folders. Each collection and the entire library have independent shuffle cycles. If every candidate is already displayed, random exits without changing anything. Explicit pick and set bypass exclusions. Effects are grow (pointer or screen center), wipe, slide, fade and random. Duration is 0.1–5 seconds. The old positional set syntax still works.
+- `directory` is searched with its subfolders for JPEG, PNG, HEIC and WebP files.
+- `exclude` lists top-level folders to ignore. `pick` and `set` can still use them.
+- `mode` is added by `tenture mode`.
 
-Changes target all connected screens. Previous consumes the last restorable snapshot, skipping missing files. Up to 100 snapshots and shuffle progress are saved in ~/Library/Application Support/Tenture/history.json after successful changes. Per-screen restoration uses display IDs, with a shared image fallback after a display change. Dynamic wallpapers, crop settings and individual Spaces are not backed up. A failed display update does not roll back other displays. During a change, only the latest waiting request runs next. Superseded requests exit successfully. Each screen keeps its previous image under the animation while macOS updates. If that image cannot be loaded, the native update waits until the destination covers the screen. The 650 ms minimum after a native update overlaps normal transitions. Only demo fades back to the original desktop.
-
-Desktop window and wipe code adapted from [WalBridge](https://github.com/paul-cch/WalBridge/tree/a6c17dac4716ac4bf98a8663566aeaabbca24c32/tools), copyright Paul Couach, MIT. See LICENSE-WalBridge.
+A file must contain the four keys above.
 
 ## Modes
 
+| | `resident` | `native` |
+|---|---|---|
+| Who draws the wallpaper | Tenture, in a window below the Finder icons | macOS |
+| Background process | Yes, about 85 MB | None |
+| Transitions | Smooth | Can stutter with large images |
+| macOS wallpaper setting | Unchanged | Updated |
+
+The memory figure was measured with a 4K-class and a Retina display. It depends on the size of the images.
+
+In resident mode, the process starts by itself at the first change. After a login, the macOS wallpaper stays visible until then. The login screen keeps showing it too.
+
+`tenture start` and `tenture stop` are shortcuts for the two modes, and `tenture status` shows the active one.
+
+## Limits
+
+- A change applies to all connected screens. You cannot pick a different image for each one.
+- Dynamic wallpapers, crop settings and separate wallpapers per Space are not restored by `previous`.
+- The history keeps the last 100 changes. The resident has its own, which starts again from the native one each time the process starts.
+
+## Development
+
+| Path | Content |
+|---|---|
+| `Sources/TentureCore` | Commands, settings, history, change lock, image decoding, message format. No UI |
+| `Sources/tenture` | AppKit side: windows and transitions, the two modes, the command-line entry point |
+| `Tests` | Unit tests of `TentureCore`, and a script for the resident mode |
+
 ```sh
-tenture mode            # show the active mode
-tenture mode resident   # Tenture draws the wallpaper itself
-tenture mode native     # macOS draws it, no process stays running
+swift test                      # unit tests
+tenture mode native
+sh Tests/ResidentTests.sh       # animates the desktop, needs a release build
 ```
 
-The choice is saved as `mode` in config.json. `start` and `stop` are aliases for the two modes. In resident mode, the first change after a login starts the process again, so keyboard shortcuts need no setup. Without a saved `mode`, commands use the resident only while it is running.
+The script ends in native mode with your settings restored. Run `tenture mode resident` to go back to the resident.
 
-The resident keeps the same desktop windows below Finder icons and never sets the native desktop image. The login screen and system contrast decisions may still reflect the native wallpaper, which is also what shows after a login until the first change. Each start initializes resident-history.json from the native history, leaving history.json untouched.
+How the resident works: the command decodes the image, sends the pixels through a local message port, then exits. The process keeps a single copy in graphics memory, shared by all screens. This keeps the image decoder's caches out of it.
 
-The short-lived CLI decodes images and sends the pixels over a local message port. The resident copies them into one IOSurface per unique image, shared by all displays, so ImageIO caches never accumulate in it. The source color profile is kept. Measured on a 4K and a Retina display: about 85 MB after 4, 8 and 12 changes. The size of the current image changes this figure.
+Its logs are in the system log:
 
-For an interactive smoke test, run `tenture mode native`, then `sh Tests/ResidentTests.sh` after a release build. This temporarily animates the desktop and restores config.json.
+```sh
+log show --last 1h --info --predicate 'subsystem == "local.tenture"'
+```
 
-Resident logs: `log show --last 1h --info --predicate 'subsystem == "local.tenture"'`.
+The histories are in `~/Library/Application Support/Tenture`.
+
+## Credits
+
+The desktop window and the wipe transition are adapted from [WalBridge](https://github.com/paul-cch/WalBridge/tree/a6c17dac4716ac4bf98a8663566aeaabbca24c32/tools) by Paul Couach, under the MIT license. See [LICENSE-WalBridge](LICENSE-WalBridge).

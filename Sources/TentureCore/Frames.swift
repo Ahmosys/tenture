@@ -3,11 +3,16 @@ import CoreVideo
 import Foundation
 import IOSurface
 
+/// A wallpaper change, ready to be drawn.
 package struct RenderRequest: Codable, Equatable, Sendable {
+    /// Image to show on each display.
     package let paths: Snapshot
+    /// Animation to play.
     package let effect: Effect
+    /// Length of the animation.
     package let seconds: Double
 
+    /// Create a request.
     package init(paths: Snapshot, effect: Effect, seconds: Double) {
         self.paths = paths
         self.effect = effect
@@ -15,40 +20,56 @@ package struct RenderRequest: Codable, Equatable, Sendable {
     }
 }
 
-// The short-lived CLI decodes images, so ImageIO caches never stay in the
-// resident. Layout: UInt32 header length (little endian), JSON header, then
-// packed BGRA rows, once per unique wallpaper.
+/// Message carrying decoded images from the CLI to the resident.
+///
+/// The short-lived CLI decodes the images, so ImageIO caches never stay in the resident.
+///
+/// Layout: `UInt32` header length (little endian), JSON header, then packed BGRA rows, once per unique
+/// wallpaper.
 package enum FramePayload {
+    /// Description of one image. Its pixels follow the header, in the same order.
     private struct Frame: Codable {
         let path: String
         let width: Int
         let height: Int
+        /// ICC profile of the pixels, or `nil` for sRGB.
         let profile: Data?
 
+        /// Bytes per row, without padding.
         var rowBytes: Int { width * 4 }
+        /// Bytes of the whole image.
         var byteCount: Int { rowBytes * height }
     }
 
+    /// JSON part of the message.
     private struct Header: Codable {
         let request: RenderRequest
         let frames: [Frame]
     }
 
+    /// Largest message accepted, 512 MB.
     private static let maxBytes = 512 * 1024 * 1024
+    /// Size of the header length.
     private static let prefix = MemoryLayout<UInt32>.size
+    /// Color space of images without a usable profile.
     private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+    /// Premultiplied BGRA, the native format of the surfaces.
     private static let format = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
 
-    // Keep the source profile so wide-gamut images are not clipped to sRGB.
+    /// Return the source profile, so wide-gamut images are not clipped to sRGB.
     private static func profile(of image: CGImage) -> Data? {
         guard let space = image.colorSpace, space.model == .rgb, space.supportsOutput else { return nil }
         return space.copyICCData() as Data?
     }
 
+    /// Return the color space of an ICC profile, or sRGB.
     private static func colorSpace(_ profile: Data?) -> CGColorSpace {
         profile.flatMap { CGColorSpace(iccData: $0 as CFData) } ?? sRGB
     }
 
+    /// Build the message for a request.
+    ///
+    /// - Parameter images: Decoded image of each path in the request.
     package static func encode(_ request: RenderRequest, images: [String: CGImage]) throws -> Data {
         let sources = images.map { path, image in
             (frame: Frame(path: path, width: image.width, height: image.height, profile: profile(of: image)),
@@ -77,9 +98,14 @@ package enum FramePayload {
         return data
     }
 
-    // One surface per unique image, shared by every display that shows it.
-    // Takes the message bytes in place: bridging the CFData to Data copies the
-    // whole image, and malloc then keeps those pages in the resident.
+    /// Validate a message and copy its images to graphics memory.
+    ///
+    /// One surface is created per unique image, shared by every display that shows it.
+    ///
+    /// - Parameters:
+    ///   - bytes: The message, read in place. Bridging the `CFData` to `Data` copies the whole image, and
+    ///     malloc then keeps those pages in the resident.
+    ///   - displays: IDs of the connected displays, which the request must match exactly.
     package static func decode(_ bytes: UnsafeRawBufferPointer,
                                displays: Set<String>) throws -> (RenderRequest, [String: IOSurface]) {
         guard bytes.count <= maxBytes else { throw TentureError.frameTooLarge }
@@ -108,6 +134,7 @@ package enum FramePayload {
         return (request, surfaces)
     }
 
+    /// Copy the pixels of one image to a new surface, row by row, with its color profile.
     private static func surface(_ frame: Frame, pixels: Slice<UnsafeRawBufferPointer>) throws -> IOSurface {
         guard let surface = IOSurface(properties: [
             .width: frame.width, .height: frame.height,

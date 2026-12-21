@@ -1,14 +1,25 @@
 import Foundation
 
-// Wallpaper path per display ID.
+/// Wallpaper path of each display, by display ID.
 package typealias Snapshot = [String: String]
 
+/// Past wallpapers, and progress of the random draws.
 package struct History: Codable {
+    /// Earlier wallpapers, oldest first. Limited to 100.
     package private(set) var previous = [Snapshot]()
+    /// Paths already drawn in the current cycle, by collection.
     private var used = [String: [String]]()
 
+    /// Create an empty history.
     package init() {}
 
+    /// Draw a random image, showing each one once before any repeats.
+    ///
+    /// - Parameters:
+    ///   - files: Candidates.
+    ///   - collection: Collection they come from. Each one has its own cycle.
+    ///   - current: Wallpapers on screen, never drawn again right away.
+    /// - Returns: The image, or `nil` when every candidate is already displayed.
     package mutating func draw(_ files: [URL], collection: String?, current: Snapshot) -> URL? {
         let key = collection.map { "folder/" + $0 } ?? "all"
         let displayed = Set(current.values)
@@ -21,12 +32,19 @@ package struct History: Codable {
         return next
     }
 
+    /// Add wallpapers to the history, unless they are already the latest entry.
     package mutating func remember(_ snapshot: Snapshot) {
         guard !snapshot.isEmpty, previous.last != snapshot else { return }
         previous.append(snapshot)
         if previous.count > 100 { previous.removeFirst(previous.count - 100) }
     }
 
+    /// Remove and return the latest wallpapers that can still be shown.
+    ///
+    /// Entries with missing files, or identical to `current`, are dropped. A display without its own entry
+    /// gets the image the others shared.
+    ///
+    /// - Returns: One path per display, or `nil` when nothing is left.
     package mutating func back(from current: Snapshot, displays: [String]) -> Snapshot? {
         while let entry = previous.popLast() {
             let paths = Set(entry.values)

@@ -1,18 +1,30 @@
 import Foundation
 
+/// Who draws the wallpaper: macOS, or the background process of Tenture.
 package enum WallpaperMode: String, Codable, Sendable { case native, resident }
 
+/// User settings, stored as JSON.
 package struct Settings: Codable {
+    /// Saved mode. `nil` uses the resident only while it is running.
     package var mode: WallpaperMode?
+    /// Folder of the wallpapers. `~` is expanded.
     package var directory = "~/Pictures/walls"
+    /// Top-level folders that random and list ignore.
     package var exclude = ["iphone-17", "avatars"]
+    /// Transition used when the command gives none.
     package var transition = Transition.random
+    /// Length of the transition in seconds, from 0.1 to 5.
     package var duration = 1.1
 
+    /// Create the default settings.
     package init() {}
 
+    /// Wallpaper folder as a URL.
     package var root: URL { URL(fileURLWithPath: (directory as NSString).expandingTildeInPath) }
 
+    /// List the images of the library, sorted by path. Subfolders are included, symbolic links are not.
+    ///
+    /// - Parameter collection: Keep only this top-level folder. `nil` keeps them all.
     package func images(collection: String? = nil) -> [URL] {
         let excluded = Set(exclude)
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
@@ -37,7 +49,9 @@ package struct Settings: Codable {
         return result.sorted { $0.path < $1.path }
     }
 
-    // Edit the JSON object rather than re-encoding Settings, to keep unknown keys.
+    /// Save the mode, leaving the rest of the file as it is.
+    ///
+    /// This edits the JSON object rather than re-encoding `Settings`, to keep unknown keys.
     package static func save(mode: WallpaperMode, to file: URL) throws {
         let fm = FileManager.default
         let target = file.resolvingSymlinksInPath()
@@ -58,7 +72,9 @@ package struct Settings: Codable {
     }
 }
 
-// A missing file means defaults. A damaged one is an error, so it is never overwritten.
+/// Read a JSON file, or return `fallback` when it does not exist.
+///
+/// A damaged file is an error, so it is never overwritten.
 package func load<T: Decodable>(_ file: URL, fallback: T) throws -> T {
     guard FileManager.default.fileExists(atPath: file.path) else { return fallback }
     do { return try JSONDecoder().decode(T.self, from: Data(contentsOf: file)) }

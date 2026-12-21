@@ -4,12 +4,13 @@ import QuartzCore
 import TentureCore
 
 extension NSScreen {
+    /// Core Graphics display ID, used as the key of every `Snapshot`.
     var displayID: String {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! NSNumber).stringValue
     }
 }
 
-// Pixels needed to fill the largest screen.
+/// Return the pixel size needed to fill the largest screen.
 func pixelSize(_ screens: [NSScreen]) -> CGSize {
     screens.reduce(CGSize.zero) { size, screen in
         let frame = screen.frame.size, scale = screen.backingScaleFactor
@@ -17,6 +18,7 @@ func pixelSize(_ screens: [NSScreen]) -> CGSize {
     }
 }
 
+/// Change layers at once, without the implicit Core Animation effects.
 func withoutActions(_ body: () -> Void) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -24,6 +26,7 @@ func withoutActions(_ body: () -> Void) {
     CATransaction.commit()
 }
 
+/// Add an eased animation to one property of a layer.
 private func animate(_ layer: CALayer, _ key: String, from: Any, to: Any, seconds: Double) {
     let motion = CABasicAnimation(keyPath: key)
     motion.fromValue = from
@@ -33,16 +36,24 @@ private func animate(_ layer: CALayer, _ key: String, from: Any, to: Any, second
     layer.add(motion, forKey: key)
 }
 
+/// A window that draws wallpapers on one screen and animates between them.
 final class Stage {
+    /// Whether the stage covers the desktop, below the Finder icons, or is a regular window.
     enum Kind { case desktop, preview }
 
+    /// Window holding the layers. The caller decides when to show it.
     let window: NSWindow
+    /// Screen this stage was created for.
     let screen: NSScreen
+    /// Parent of the wallpaper layers, clipped to the window.
     private let root = CALayer()
+    /// Layer of the latest wallpaper, or `nil` while the stage is transparent.
     private var current: CALayer?
 
+    /// Whether the stage hides what is behind it.
     var isCovered: Bool { current != nil }
 
+    /// Create a stage without showing its window.
     init(_ screen: NSScreen, kind: Kind) {
         self.screen = screen
         let frame = kind == .preview ? CGRect(x: 0, y: 0, width: 896, height: 504) : screen.frame
@@ -69,7 +80,9 @@ final class Stage {
         window.contentView?.wantsLayer = true
     }
 
-    // contents is a CGImage or an IOSurface, as CALayer.contents accepts.
+    /// Add a wallpaper on top of the others and make it current.
+    ///
+    /// - Parameter contents: A `CGImage` or an `IOSurface`, as `CALayer.contents` accepts.
     private func addLayer(_ contents: Any) -> CALayer {
         let layer = CALayer()
         layer.frame = root.bounds
@@ -80,9 +93,17 @@ final class Stage {
         return layer
     }
 
+    /// Show a wallpaper immediately, without animation.
     func show(_ contents: Any) { _ = addLayer(contents) }
 
-    // Animate every stage together. done runs once all of them have finished.
+    /// Animate every stage to its new wallpaper together.
+    ///
+    /// - Parameters:
+    ///   - stages: Stages to animate.
+    ///   - effect: Animation to play. `.grow` starts from the pointer.
+    ///   - seconds: Length of the animation.
+    ///   - contents: Returns the wallpaper of a stage.
+    ///   - done: Runs once all stages have finished and their old layers are gone.
     static func transition(_ stages: [Stage], effect: Effect, seconds: Double,
                            contents: (Stage) -> Any, done: @escaping () -> Void) {
         let covered = stages.compactMap(\.current)
@@ -102,6 +123,9 @@ final class Stage {
         CATransaction.commit()
     }
 
+    /// Attach the animation of an effect to a new layer.
+    ///
+    /// - Parameter cursor: Pointer location in screen coordinates. `.grow` uses the center when it is on another screen.
     private func reveal(_ next: CALayer, effect: Effect, seconds: Double, cursor: CGPoint) {
         let bounds = root.bounds
         switch effect {
@@ -130,6 +154,7 @@ final class Stage {
         }
     }
 
+    /// Fade the stages out to reveal the real desktop.
     static func fadeOut(_ stages: [Stage], seconds: Double) async {
         await withCheckedContinuation { continuation in
             CATransaction.begin()

@@ -1,26 +1,35 @@
 import AppKit
 import TentureCore
 
+/// Requests the CLI can send to the resident.
 nonisolated enum ResidentMessage: Int32 { case snapshot, render, stop }
 
+/// Answer of the resident to any message.
 nonisolated struct RenderReply: Codable {
+    /// Wallpapers on screen after the request.
     var paths = Snapshot()
+    /// Reason of the failure, or `nil` on success.
     var error: String?
 }
 
+/// Name of the local message port, unique per user.
 nonisolated let residentPortName = "local.tenture.resident.\(getuid())"
 
+/// CLI side of the resident mode: finds, starts, calls and stops the background process.
 struct ResidentClient {
+    /// Connection to the running resident.
     private let port: CFMessagePort
 
-    // nil when no resident is running.
+    /// Connect to the resident, or return `nil` when none is running.
     init?() {
         guard let port = CFMessagePortCreateRemote(nil, residentPortName as CFString) else { return nil }
         self.port = port
     }
 
+    /// Whether a resident is currently listening.
     static var isRunning: Bool { ResidentClient() != nil }
 
+    /// Send a message and wait for the reply, for up to 20 seconds.
     @discardableResult
     private func send(_ message: ResidentMessage, _ payload: Data = Data()) throws -> Snapshot {
         var result: Unmanaged<CFData>?
@@ -33,9 +42,12 @@ struct ResidentClient {
         return reply.paths
     }
 
+    /// Return the wallpapers the resident is showing.
     func snapshot() throws -> Snapshot { try send(.snapshot) }
 
-    // Returns once the animation has finished on every display.
+    /// Decode the images of a request and have the resident animate them.
+    ///
+    /// Returns once the animation has finished on every display.
     func render(_ request: RenderRequest, filling size: CGSize) throws {
         var images = [String: CGImage]()
         for path in Set(request.paths.values) {
@@ -44,6 +56,7 @@ struct ResidentClient {
         try send(.render, FramePayload.encode(request, images: images))
     }
 
+    /// Stop the resident, if any, and wait until it is gone.
     static func stop() throws {
         guard let client = ResidentClient() else { return }
         try client.send(.stop)
@@ -55,6 +68,7 @@ struct ResidentClient {
         throw TentureError.residentDidNotStop
     }
 
+    /// Return a client for the running resident, starting it first when needed.
     @discardableResult
     static func start() throws -> ResidentClient {
         if let client = ResidentClient() { return client }
@@ -71,8 +85,10 @@ struct ResidentClient {
         throw TentureError.residentDidNotStart
     }
 
-    // Foundation.Process keeps the child in the caller's session, so closing the
-    // terminal or launcher session can take the resident with it.
+    /// Launch this executable in the background, in its own session.
+    ///
+    /// `Foundation.Process` keeps the child in the caller's session, so closing the terminal could take the
+    /// resident with it.
     private static func spawnDetached(_ arguments: [String]) throws -> pid_t {
         guard let executable = Bundle.main.executablePath else { throw TentureError.residentDidNotStart }
         var attributes: posix_spawnattr_t?

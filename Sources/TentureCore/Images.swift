@@ -2,8 +2,12 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-// Decode at the smallest size that still fills `size`.
-// cache: false keeps ImageIO from retaining a second decoded copy.
+/// Decode an image at the smallest size that still fills `size`.
+///
+/// - Parameters:
+///   - path: Image file.
+///   - size: Area to fill, in pixels. Images are never enlarged.
+///   - cache: `false` keeps ImageIO from retaining a second decoded copy.
 package func decodeImage(_ path: String, filling size: CGSize, cache: Bool = true) throws(TentureError) -> CGImage {
     let url = URL(fileURLWithPath: path)
     guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: cache] as CFDictionary),
@@ -24,8 +28,9 @@ package func decodeImage(_ path: String, filling size: CGSize, cache: Bool = tru
     return image
 }
 
-// Decode off the caller's actor, in parallel. Unreadable files are left out.
-// Callers pass at most two paths per display, which bounds the group.
+/// Decode several images in parallel, off the caller's actor. Unreadable files are left out.
+///
+/// Callers pass at most two paths per display, which bounds the number of tasks.
 @concurrent
 package func decodeImages(_ paths: Set<String>, filling size: CGSize) async -> [String: CGImage] {
     await withTaskGroup(of: (String, CGImage?).self) { group in

@@ -1,8 +1,9 @@
 # Wall
 
-Native macOS wallpaper transitions. Build with `swift build -c release` and test with `swiftc Sources/Library.swift Tests/HistoryTests.swift -o .build/check-history && .build/check-history`. The personal wrapper `~/.config/scripts/wallctl` runs the release binary without shadowing /usr/bin/wall.
+Native macOS wallpaper transitions, in Swift 6. Build with `swift build -c release` and test with `swift test`. The personal wrapper `~/.config/scripts/wallctl` runs the release binary without shadowing /usr/bin/wall.
 
-Check overlapping requests with `swiftc Sources/ChangeQueue.swift Tests/QueueTests.swift -o .build/check-queue && .build/check-queue`.
+- `Sources/WallCore`: commands, settings, history, change queue, image decoding and the resident's message format. No UI, covered by the tests.
+- `Sources/wall`: AppKit side, isolated to the main actor. `Stage` draws and animates, `NativeChange` and `ResidentServer` are the two modes, `ResidentClient` starts and calls the resident.
 
 ```sh
 wallctl random
@@ -51,3 +52,5 @@ The resident keeps the same desktop windows below Finder icons and never sets th
 The short-lived CLI decodes images and sends the pixels over a local message port. The resident copies them into one IOSurface per unique image, shared by all displays, so ImageIO caches never accumulate in it. The source color profile is kept. Measured on a 4K and a Retina display: about 85 MB after 4, 8 and 12 changes. The size of the current image changes this figure.
 
 For an interactive smoke test, run `wallctl mode native`, then `sh Tests/ResidentTests.sh` after a release build. This temporarily animates the desktop and restores config.json.
+
+Resident logs: `log show --last 1h --info --predicate 'subsystem == "local.wall"'`.

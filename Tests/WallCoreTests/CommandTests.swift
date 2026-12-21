@@ -1,0 +1,36 @@
+import Foundation
+import Testing
+@testable import WallCore
+
+struct CommandTests {
+    @Test(arguments: [
+        ([], Command.preview),
+        (["start"], .setMode(.resident)),
+        (["mode", "native"], .setMode(.native)),
+        (["mode"], .showMode),
+        (["previous"], .change(.previous, ChangeOptions())),
+        (["list", "--collection", "natures"], .list(collection: "natures")),
+        (["random", "--collection", "natures", "--dry-run"],
+         .change(.random(collection: "natures"), ChangeOptions(dryRun: true))),
+        (["set", "/a.png", "wipe", "2"],
+         .change(.set(URL(fileURLWithPath: "/a.png")), ChangeOptions(transition: .wipe, duration: 2))),
+        (["set", "/a.png", "--duration", "0.3"],
+         .change(.set(URL(fileURLWithPath: "/a.png")), ChangeOptions(duration: 0.3))),
+    ] as [([String], Command)])
+    func parses(arguments: [String], expected: Command) throws {
+        #expect(try Command(arguments: arguments) == expected)
+    }
+
+    @Test(arguments: [
+        ["foo"], ["mode", "foo"], ["set"], ["status", "extra"], ["previous", "--collection", "a"],
+        ["random", "--transition"], ["random", "--transition", "spin"], ["random", "--duration", "abc"],
+    ])
+    func rejects(arguments: [String]) {
+        #expect(throws: WallError.usage) { try Command(arguments: arguments) }
+    }
+
+    @Test(arguments: ["0", "6", "nan"])
+    func `duration must stay in range`(value: String) {
+        #expect(throws: WallError.self) { try Command(arguments: ["random", "--duration", value]) }
+    }
+}

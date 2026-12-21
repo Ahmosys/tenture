@@ -1,0 +1,39 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+// Decode at the smallest size that still fills `size`.
+// cache: false keeps ImageIO from retaining a second decoded copy.
+package func decodeImage(_ path: String, filling size: CGSize, cache: Bool = true) throws(WallError) -> CGImage {
+    let url = URL(fileURLWithPath: path)
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: cache] as CFDictionary),
+          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+          let width = properties[kCGImagePropertyPixelWidth as String] as? CGFloat,
+          let height = properties[kCGImagePropertyPixelHeight as String] as? CGFloat,
+          width > 0, height > 0 else { throw .cannotDecode(path: path) }
+    let scale = min(1, max(size.width / width, size.height / height))
+    let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCache: cache,
+        kCGImageSourceShouldCacheImmediately: cache,
+        kCGImageSourceThumbnailMaxPixelSize: ceil(max(width, height) * scale),
+    ]
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    else { throw .cannotDecode(path: path) }
+    return image
+}
+
+// Decode off the caller's actor, in parallel. Unreadable files are left out.
+// Callers pass at most two paths per display, which bounds the group.
+@concurrent
+package func decodeImages(_ paths: Set<String>, filling size: CGSize) async -> [String: CGImage] {
+    await withTaskGroup(of: (String, CGImage?).self) { group in
+        for path in paths {
+            group.addTask { (path, try? decodeImage(path, filling: size)) }
+        }
+        var images = [String: CGImage]()
+        for await (path, image) in group { images[path] = image }
+        return images
+    }
+}

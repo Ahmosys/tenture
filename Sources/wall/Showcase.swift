@@ -1,0 +1,58 @@
+import AppKit
+import WallCore
+
+private func samples(_ settings: Settings) throws -> [String] {
+    let paths = settings.images().shuffled().prefix(Effect.allCases.count).map(\.path)
+    guard !paths.isEmpty else { throw WallError.noImages(directory: settings.root.path) }
+    return paths
+}
+
+private func play(_ index: Int, on stages: [Stage], paths: [String], size: CGSize, seconds: Double) async throws {
+    let path = paths[index % paths.count]
+    guard let image = await decodeImages([path], filling: size)[path] else { throw WallError.cannotDecode(path: path) }
+    let effect = Effect.allCases[index]
+    await withCheckedContinuation { continuation in
+        Stage.transition(stages, effect: effect, seconds: seconds, contents: { _ in image }) { continuation.resume() }
+    }
+    print("Completed \(effect.rawValue) on \(stages.count) display(s)")
+}
+
+// Play every effect once over the desktop, without changing any setting.
+func demo(_ settings: Settings, screens: [NSScreen], seconds: Double) async throws {
+    let paths = try samples(settings)
+    let stages = screens.map { Stage($0, kind: .desktop) }
+    stages.forEach { $0.window.orderFrontRegardless() }
+    try await Task.sleep(for: .milliseconds(150))
+    for index in Effect.allCases.indices {
+        try await play(index, on: stages, paths: paths, size: pixelSize(screens), seconds: seconds)
+        try await Task.sleep(for: .seconds(1))
+    }
+    await Stage.fadeOut(stages, seconds: 0.45)
+}
+
+// Loop over the effects in a window until it is closed.
+func preview(_ settings: Settings, seconds: Double) async throws {
+    guard let screen = NSScreen.main else { throw WallError.noDisplay }
+    let paths = try samples(settings)
+    let size = CGSize(width: 1792, height: 1008)
+    let stage = Stage(screen, kind: .preview)
+    stage.show(try decodeImage(paths[paths.count - 1], filling: size))
+    _ = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: stage.window,
+                                               queue: .main) { _ in exit(0) }
+    _ = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        let closing = event.modifierFlags.contains(.command)
+            && ["q", "w"].contains(event.charactersIgnoringModifiers ?? "")
+        if event.keyCode == 53 || closing { exit(0) }
+        return event
+    }
+    stage.window.makeKeyAndOrderFront(nil)
+    NSApplication.shared.activate(ignoringOtherApps: true)
+    try await Task.sleep(for: .milliseconds(800))
+    while true {
+        for (index, effect) in Effect.allCases.enumerated() {
+            stage.window.title = "Wall   /   \(effect.rawValue.capitalized)   ·   \(index + 1) of \(Effect.allCases.count)   —   Esc to close"
+            try await play(index, on: [stage], paths: paths, size: size, seconds: seconds)
+            try await Task.sleep(for: .seconds(1))
+        }
+    }
+}

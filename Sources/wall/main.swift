@@ -1,0 +1,178 @@
+import AppKit
+import UniformTypeIdentifiers
+import WallCore
+
+nonisolated enum Files {
+    private static let home = FileManager.default.homeDirectoryForCurrentUser
+    static let config = home.appendingPathComponent(".config/wall/config.json")
+    static let storage = home.appendingPathComponent("Library/Application Support/WallCLI")
+    static let nativeHistory = storage.appendingPathComponent("history.json")
+    static let residentHistory = storage.appendingPathComponent("resident-history.json")
+}
+
+func save(_ history: History, to file: URL) throws {
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try JSONEncoder().encode(history).write(to: file, options: .atomic)
+}
+
+func fail(_ error: any Error) -> Never {
+    FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+    exit(1)
+}
+
+func connectApp(_ policy: NSApplication.ActivationPolicy = .accessory) {
+    NSApplication.shared.setActivationPolicy(policy)
+}
+
+// Run the AppKit event loop until the operation ends, then exit the process.
+func runApp(timeout: Duration? = nil, _ operation: @escaping () async throws -> Void) -> Never {
+    Task {
+        do { try await operation() } catch { fail(error) }
+        exit(0)
+    }
+    if let timeout {
+        Task {
+            try? await Task.sleep(for: timeout)
+            fail(WallError.animationTimedOut)
+        }
+    }
+    NSApplication.shared.run()
+    exit(0)
+}
+
+func connectedScreens() throws -> [NSScreen] {
+    let screens = NSScreen.screens
+    guard !screens.isEmpty else { throw WallError.noDisplay }
+    return screens
+}
+
+func currentWallpapers(_ resident: ResidentClient?, screens: [NSScreen]) throws -> Snapshot {
+    var current = try resident?.snapshot() ?? Snapshot()
+    for screen in screens where current[screen.displayID] == nil {
+        current[screen.displayID] = NSWorkspace.shared.desktopImageURL(for: screen)?.path
+    }
+    return current
+}
+
+func pickFile(in directory: URL) -> URL? {
+    let panel = NSOpenPanel()
+    panel.directoryURL = directory
+    panel.allowedContentTypes = [.image]
+    panel.prompt = "Apply"
+    NSApplication.shared.activate(ignoringOtherApps: true)
+    return panel.runModal() == .OK ? panel.url : nil
+}
+
+func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings) throws {
+    let seconds = try validDuration(options.duration ?? settings.duration)
+    let effect = (options.transition ?? settings.transition).resolved()
+
+    if !options.dryRun {
+        if settings.mode == .resident { try ResidentClient.start() }
+        if settings.mode == .native { try ResidentClient.stop() }
+    }
+    let resident = ResidentClient()
+    let historyFile = resident == nil ? Files.nativeHistory : Files.residentHistory
+    let screens = try connectedScreens()
+    let current = try currentWallpapers(resident, screens: screens)
+    var history = try load(historyFile, fallback: History())
+
+    func onEveryScreen(_ file: URL) -> Snapshot {
+        Dictionary(screens.map { ($0.displayID, file.path) }) { first, _ in first }
+    }
+    let destinations: Snapshot
+    switch selection {
+    case .previous:
+        guard let last = history.back(from: current, displays: screens.map(\.displayID))
+        else { throw WallError.noEarlierWallpaper }
+        destinations = last
+    case .random(let collection):
+        guard let file = history.draw(settings.images(collection: collection), collection: collection, current: current)
+        else { throw WallError.noDifferentWallpaper }
+        destinations = onEveryScreen(file)
+    case .set(let file):
+        destinations = onEveryScreen(file)
+    case .pick:
+        preconditionFailure("pick is resolved to a file before the change")
+    }
+    if selection != .previous && destinations != current { history.remember(current) }
+
+    let request = RenderRequest(paths: destinations, effect: effect, seconds: seconds)
+    if options.dryRun {
+        for path in Set(destinations.values) {
+            _ = try decodeImage(path, filling: pixelSize(screens))
+            print("\(effect.rawValue) · \(seconds)s · \(path)")
+        }
+        return
+    }
+    if let resident {
+        try resident.render(request, filling: pixelSize(screens))
+        try save(history, to: historyFile)
+        print("Completed \(effect.rawValue) on \(screens.count) display(s) in resident mode")
+        return
+    }
+    // Exits the process, which also releases the change lock.
+    runApp(timeout: .seconds(20)) {
+        try await changeNatively(request, from: current, screens: screens) { try save(history, to: historyFile) }
+        print("Completed \(effect.rawValue) on \(screens.count) display(s)")
+    }
+}
+
+func run(_ command: Command) throws {
+    switch command {
+    case .help:
+        print(Command.usage)
+    case .showMode:
+        print(ResidentClient.isRunning ? "Resident active" : "Native")
+    case .setMode(let mode):
+        try Settings.save(mode: mode, to: Files.config)
+        switch mode {
+        case .resident: try ResidentClient.start()
+        case .native: try ResidentClient.stop()
+        }
+        try run(.showMode)
+    case .list(let collection):
+        try load(Files.config, fallback: Settings()).images(collection: collection).forEach { print($0.path) }
+    case .history:
+        let file = ResidentClient.isRunning ? Files.residentHistory : Files.nativeHistory
+        for item in try load(file, fallback: History()).previous.reversed() {
+            print(Set(item.values).sorted().joined(separator: " | "))
+        }
+    case .current:
+        connectApp()
+        let screens = try connectedScreens()
+        let current = try currentWallpapers(ResidentClient(), screens: screens)
+        for screen in screens { print("\(screen.localizedName): \(current[screen.displayID] ?? "unknown")") }
+    case .serve:
+        connectApp()
+        try serve()
+    case .demo:
+        connectApp()
+        let settings = try load(Files.config, fallback: Settings())
+        let seconds = try validDuration(settings.duration)
+        let screens = try connectedScreens()
+        runApp(timeout: .seconds(20 + 4 * seconds)) { try await demo(settings, screens: screens, seconds: seconds) }
+    case .preview:
+        connectApp(.regular)
+        let settings = try load(Files.config, fallback: Settings())
+        let seconds = try validDuration(settings.duration)
+        runApp { try await preview(settings, seconds: seconds) }
+    case .change(var selection, let options):
+        connectApp()
+        let settings = try load(Files.config, fallback: Settings())
+        if selection == .pick {
+            guard let file = pickFile(in: settings.root) else { return }
+            selection = .set(file)
+        }
+        if options.dryRun {
+            try change(selection, options, settings: settings)
+        } else {
+            // A newer request replacing this one is a normal outcome.
+            _ = try ChangeQueue.withLatestRequest(in: Files.storage) {
+                try change(selection, options, settings: settings)
+            }
+        }
+    }
+}
+
+do { try run(Command(arguments: Array(CommandLine.arguments.dropFirst()))) } catch { fail(error) }

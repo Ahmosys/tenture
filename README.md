@@ -128,3 +128,7 @@ The histories are in `~/Library/Application Support/Tenture`.
 ## Credits
 
 The desktop window and the wipe transition are adapted from [WalBridge](https://github.com/paul-cch/WalBridge/tree/a6c17dac4716ac4bf98a8663566aeaabbca24c32/tools) by Paul Couach, under the MIT license. See [LICENSE-WalBridge](LICENSE-WalBridge).
+
+## License
+
+Tenture is available under the [MIT license](LICENSE).

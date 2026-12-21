@@ -4,6 +4,8 @@ Animated wallpaper changes for macOS, from the command line or a keyboard-driven
 
 Tenture picks an image from a folder and reveals it on every screen with a transition, in the spirit of [awww](https://codeberg.org/LGFae/awww) on Linux. *Tenture* is French for a wall hanging.
 
+![The picker, a grid of wallpaper thumbnails filtered by a search](docs/picker.png)
+
 - Four transitions: `grow` (a circle opening from the pointer), `wipe`, `slide` and `fade`
 - Random draws that show every image once before repeating
 - A history, to go back to earlier wallpapers
@@ -167,6 +169,8 @@ The histories are in `~/Library/Application Support/Tenture`.
 ## Credits
 
 The desktop window and the wipe transition are adapted from [WalBridge](https://github.com/paul-cch/WalBridge/tree/a6c17dac4716ac4bf98a8663566aeaabbca24c32/tools) by Paul Couach, under the MIT license. See [LICENSE-WalBridge](LICENSE-WalBridge).
+
+The photos in the screenshot come from [Pexels](https://www.pexels.com).
 
 ## License
 

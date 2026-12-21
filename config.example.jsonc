@@ -1,0 +1,31 @@
+// Example settings for Tenture, with the default values.
+// Copy this file to ~/.config/tenture/config.json. Comments are allowed there too.
+{
+  // Folder of the wallpapers, searched with its subfolders. "~" is your home folder.
+  // Formats: JPEG, PNG, HEIC and WebP.
+  "directory": "~/Pictures/walls",
+
+  // Top-level folders of "directory" that random, pick and list ignore.
+  "exclude": ["iphone-17", "avatars"],
+
+  // Animation of a change: "grow", "wipe", "slide", "fade", or "random" for a different one each time.
+  "transition": "random",
+
+  // Length of the animation in seconds, from 0.1 to 5.
+  "duration": 1.1,
+
+  // The four keys above are required. The ones below are optional.
+
+  // Who draws the wallpaper. Also set by `tenture mode`.
+  //   "resident": a background process, for smooth animations.
+  //   "native":   macOS itself, with no process left running.
+  // Without this key, the resident is used only while it is running.
+  // "mode": "resident",
+
+  // Resident mode: also update the macOS wallpaper, hidden below. The login screen and some screenshot
+  // tools show that one.
+  "syncNative": true,
+
+  // Resident mode: start at login. Also set by `tenture login on` and `tenture login off`.
+  "launchAtLogin": false
+}

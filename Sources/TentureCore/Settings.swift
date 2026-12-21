@@ -3,7 +3,7 @@ import Foundation
 /// Who draws the wallpaper: macOS, or the background process of Tenture.
 package enum WallpaperMode: String, Codable, Sendable { case native, resident }
 
-/// User settings, stored as JSON.
+/// User settings, stored as JSON. Comments are allowed: see `config.example.jsonc`.
 package struct Settings: Codable {
     /// Saved mode. `nil` uses the resident only while it is running.
     package var mode: WallpaperMode?
@@ -55,35 +55,44 @@ package struct Settings: Codable {
 
     /// Save the mode, leaving the rest of the file as it is.
     package static func save(mode: WallpaperMode, to file: URL) throws {
-        try edit(file) { $0["mode"] = mode.rawValue }
+        try edit(file, "mode", to: "\"\(mode.rawValue)\"")
     }
 
     /// Save whether the resident starts at login, leaving the rest of the file as it is.
     package static func save(launchAtLogin: Bool, to file: URL) throws {
-        try edit(file) { $0["launchAtLogin"] = launchAtLogin }
+        try edit(file, "launchAtLogin", to: "\(launchAtLogin)")
     }
 
-    /// Change some keys of a settings file, created with the defaults when missing.
+    /// Change one key of a settings file, created with the defaults when missing.
     ///
-    /// This edits the JSON object rather than re-encoding `Settings`, to keep unknown keys.
-    private static func edit(_ file: URL, _ change: (inout [String: Any]) -> Void) throws {
+    /// Only the value is replaced, to keep comments, unknown keys and layout.
+    private static func edit(_ file: URL, _ key: String, to literal: String) throws {
         let fm = FileManager.default
         let target = file.resolvingSymlinksInPath()
-        let existing = fm.fileExists(atPath: target.path)
-            ? try Data(contentsOf: target) : try JSONEncoder().encode(Settings())
-        guard var object = try JSONSerialization.jsonObject(with: existing) as? [String: Any]
-        else { throw TentureError.unreadable(path: target.path, reason: "not a JSON object") }
-        change(&object)
-        // Avoid writing 1.1 as 1.1000000000000001.
-        if let value = object["duration"] as? Double {
-            object["duration"] = NSDecimalNumber(string: String(value))
+        var source: JSONText
+        if fm.fileExists(atPath: target.path) {
+            source = JSONText(text: try String(contentsOf: target, encoding: .utf8))
+        } else {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            source = JSONText(text: String(decoding: try encoder.encode(Settings()), as: UTF8.self) + "\n")
         }
-        let data = try JSONSerialization.data(withJSONObject: object,
-                                              options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        _ = try JSONDecoder().decode(Settings.self, from: data)
+        guard source.set(key, to: literal)
+        else { throw TentureError.unreadable(path: target.path, reason: "not a JSON object") }
+        let data = Data(source.text.utf8)
+        // Never replace the file with one that could not be read again.
+        do { _ = try decoder().decode(Settings.self, from: data) }
+        catch { throw TentureError.unreadable(path: target.path, reason: "\(error)") }
         try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try (data + Data("\n".utf8)).write(to: target, options: .atomic)
+        try data.write(to: target, options: .atomic)
     }
+}
+
+/// Return a JSON decoder that accepts comments and trailing commas.
+private func decoder() -> JSONDecoder {
+    let decoder = JSONDecoder()
+    decoder.allowsJSON5 = true
+    return decoder
 }
 
 /// Read a JSON file, or return `fallback` when it does not exist.
@@ -91,6 +100,6 @@ package struct Settings: Codable {
 /// A damaged file is an error, so it is never overwritten.
 package func load<T: Decodable>(_ file: URL, fallback: T) throws -> T {
     guard FileManager.default.fileExists(atPath: file.path) else { return fallback }
-    do { return try JSONDecoder().decode(T.self, from: Data(contentsOf: file)) }
+    do { return try decoder().decode(T.self, from: Data(contentsOf: file)) }
     catch { throw TentureError.unreadable(path: file.path, reason: "\(error)") }
 }

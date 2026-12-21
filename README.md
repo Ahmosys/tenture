@@ -60,7 +60,7 @@ If you call `tenture` several times during a transition, only the last call runs
 
 ### Picker
 
-`tenture pick` opens a panel with the images of the library, on the screen of the pointer. The current wallpaper is selected.
+`tenture pick` opens a panel with the images of the library, on the screen of the pointer. The current wallpaper is selected, outlined in your macOS accent color.
 
 | Key | Effect |
 |---|---|
@@ -73,7 +73,14 @@ Thumbnails are created the first time they are displayed, then kept in `~/Librar
 
 ## Settings
 
-`~/.config/tenture/config.json`. Without this file, the defaults are:
+`~/.config/tenture/config.json`. To start from a commented file, copy [config.example.jsonc](config.example.jsonc):
+
+```sh
+mkdir -p ~/.config/tenture
+cp -n config.example.jsonc ~/.config/tenture/config.json
+```
+
+Comments are allowed, and the commands that change a setting keep them. Without this file, the defaults are:
 
 ```json
 {

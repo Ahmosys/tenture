@@ -16,8 +16,8 @@ struct SettingsTests {
             try Data(#"{"directory":"~/x","exclude":[],"transition":"wipe","duration":1.1,"note":"mine"}"#.utf8).write(to: file)
             try Settings.save(mode: .resident, to: file)
             let text = try String(contentsOf: file, encoding: .utf8)
-            #expect(text.contains(#""note" : "mine""#))
-            #expect(text.contains(#""duration" : 1.1,"#))
+            #expect(text.contains(#""note":"mine""#))
+            #expect(text.contains(#""duration":1.1,"#))
             let saved = try load(file, fallback: Settings())
             #expect(saved.mode == .resident)
             #expect(saved.syncNative == nil)
@@ -52,5 +52,49 @@ struct SettingsTests {
             #expect(settings.images().map(\.lastPathComponent) == ["1.png", "2.JPG"])
             #expect(settings.images(collection: "b").map(\.lastPathComponent) == ["2.JPG"])
         }
+    }
+
+    @Test func `the example is valid, holds the defaults and keeps its comments`() throws {
+        let example = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../config.example.jsonc").standardizedFileURL
+        let settings = try load(example, fallback: Settings())
+        let defaults = Settings()
+        #expect(settings.directory == defaults.directory && settings.exclude == defaults.exclude)
+        #expect(settings.transition == defaults.transition && settings.duration == defaults.duration)
+        #expect(settings.syncNative == true && settings.launchAtLogin == false && settings.mode == nil)
+
+        try withDirectory { directory in
+            let file = directory.appendingPathComponent("config.json")
+            let original = try String(contentsOf: example, encoding: .utf8)
+            try original.write(to: file, atomically: true, encoding: .utf8)
+            try Settings.save(launchAtLogin: true, to: file)
+            #expect(try String(contentsOf: file, encoding: .utf8)
+                == original.replacingOccurrences(of: #""launchAtLogin": false"#, with: #""launchAtLogin": true"#))
+            // The key is commented out in the example, so it is added.
+            try Settings.save(mode: .native, to: file)
+            try Settings.save(mode: .resident, to: file)
+            let saved = try load(file, fallback: Settings())
+            #expect(saved.mode == .resident && saved.launchAtLogin == true)
+            #expect(try String(contentsOf: file, encoding: .utf8).contains("// Length of the animation"))
+        }
+    }
+
+    @Test(arguments: [
+        (#"{"a":{"k":1},"k":2}"#, #"{"a":{"k":1},"k":true}"#),
+        (#"{"a":"k","b":"\"k\":","k" /* : */ : "x"}"#, #"{"a":"k","b":"\"k\":","k" /* : */ : true}"#),
+        ("{}", "{\n  \"k\": true,}"),
+        ("// {\n{\"k\":0}", "// {\n{\"k\":true}"),
+    ])
+    func `edits only the top-level key`(source: String, result: String) {
+        var json = JSONText(text: source)
+        let changed = json.set("k", to: "true")
+        #expect(changed)
+        #expect(json.text == result)
+    }
+
+    @Test func `text without an object is refused`() {
+        var json = JSONText(text: "// nothing")
+        let changed = json.set("k", to: "true")
+        #expect(!changed)
     }
 }

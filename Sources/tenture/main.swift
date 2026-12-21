@@ -12,6 +12,8 @@ nonisolated enum Files {
     static let nativeHistory = storage.appendingPathComponent("history.json")
     /// History of the running resident, seeded from `nativeHistory` when it starts.
     static let residentHistory = storage.appendingPathComponent("resident-history.json")
+    /// Agent that starts the resident at login.
+    static let loginItem = LoginItem(directory: home.appendingPathComponent("Library/LaunchAgents"))
     /// Thumbnails of the picker. macOS or the user can delete them.
     static let thumbnails = home.appendingPathComponent("Library/Caches/Tenture/thumbnails")
 }
@@ -145,6 +147,12 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     }
 }
 
+/// Return the path of this executable, for the agent started at login.
+func executablePath() throws -> String {
+    guard let path = Bundle.main.executablePath else { throw TentureError.residentDidNotStart }
+    return path
+}
+
 /// Execute a parsed command.
 func run(_ command: Command) throws {
     switch command {
@@ -159,6 +167,20 @@ func run(_ command: Command) throws {
         case .native: try ResidentClient.stop()
         }
         try run(.showMode)
+    case .showLogin:
+        let settings = try load(Files.config, fallback: Settings())
+        let isOn = settings.launchAtLogin == true
+        print(isOn ? "Launch at login: on" : "Launch at login: off")
+        if isOn && settings.mode == .native { print("Ignored in native mode") }
+    case .setLogin(let isOn):
+        // Install first: a failure must not leave the setting on without its agent.
+        if isOn { try Files.loginItem.install(executable: executablePath()) } else { try Files.loginItem.remove() }
+        try Settings.save(launchAtLogin: isOn, to: Files.config)
+        try run(.showLogin)
+    case .autostart:
+        let settings = try load(Files.config, fallback: Settings())
+        guard settings.launchAtLogin == true, settings.mode != .native, !ResidentClient.isRunning else { return }
+        try run(.serve)
     case .list(let collection):
         try load(Files.config, fallback: Settings()).images(collection: collection).forEach { print($0.path) }
     case .history:
@@ -197,6 +219,7 @@ func run(_ command: Command) throws {
         } else {
             // A newer request replacing this one is a normal outcome.
             _ = try ChangeQueue.withLatestRequest(in: Files.storage) {
+                try Files.loginItem.update(enabled: settings.launchAtLogin == true, executable: executablePath())
                 try change(selection, options, settings: settings)
             }
         }

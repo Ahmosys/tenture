@@ -42,6 +42,10 @@ package enum Command: Equatable {
     case current, history, demo, preview, serve, help
     case showMode
     case setMode(WallpaperMode)
+    case showLogin
+    case setLogin(Bool)
+    /// Started by launchd at login. Becomes the resident when the settings allow it.
+    case autostart
 
     /// Help text.
     package static let usage = """
@@ -49,6 +53,7 @@ package enum Command: Equatable {
             [--transition grow|wipe|slide|fade|random] [--duration 0.1...5] [--dry-run]
     tenture list [--collection NAME] | current | history | demo | preview
     tenture mode [resident|native] | start | status | stop
+    tenture login [on|off]
     Settings: ~/.config/tenture/config.json
     """
 
@@ -93,6 +98,14 @@ package enum Command: Equatable {
                 guard let mode = WallpaperMode(rawValue: value) else { throw .usage }
                 self = .setMode(mode)
             } else { self = .showMode }
+        case "login":
+            switch rest.popFirst() {
+            case nil: self = .showLogin
+            case "on": self = .setLogin(true)
+            case "off": self = .setLogin(false)
+            default: throw .usage
+            }
+        case "autostart": self = .autostart
         case "status": self = .showMode
         case "start": self = .setMode(.resident)
         case "stop": self = .setMode(.native)

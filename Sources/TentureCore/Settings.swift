@@ -17,6 +17,8 @@ package struct Settings: Codable {
     package var duration = 1.1
     /// Whether the resident also updates the hidden macOS wallpaper. `nil` means yes.
     package var syncNative: Bool?
+    /// Whether the resident starts when the user logs in. `nil` means no.
+    package var launchAtLogin: Bool?
 
     /// Create the default settings.
     package init() {}
@@ -52,16 +54,26 @@ package struct Settings: Codable {
     }
 
     /// Save the mode, leaving the rest of the file as it is.
+    package static func save(mode: WallpaperMode, to file: URL) throws {
+        try edit(file) { $0["mode"] = mode.rawValue }
+    }
+
+    /// Save whether the resident starts at login, leaving the rest of the file as it is.
+    package static func save(launchAtLogin: Bool, to file: URL) throws {
+        try edit(file) { $0["launchAtLogin"] = launchAtLogin }
+    }
+
+    /// Change some keys of a settings file, created with the defaults when missing.
     ///
     /// This edits the JSON object rather than re-encoding `Settings`, to keep unknown keys.
-    package static func save(mode: WallpaperMode, to file: URL) throws {
+    private static func edit(_ file: URL, _ change: (inout [String: Any]) -> Void) throws {
         let fm = FileManager.default
         let target = file.resolvingSymlinksInPath()
         let existing = fm.fileExists(atPath: target.path)
             ? try Data(contentsOf: target) : try JSONEncoder().encode(Settings())
         guard var object = try JSONSerialization.jsonObject(with: existing) as? [String: Any]
         else { throw TentureError.unreadable(path: target.path, reason: "not a JSON object") }
-        object["mode"] = mode.rawValue
+        change(&object)
         // Avoid writing 1.1 as 1.1000000000000001.
         if let value = object["duration"] as? Double {
             object["duration"] = NSDecimalNumber(string: String(value))

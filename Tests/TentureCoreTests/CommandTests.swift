@@ -8,6 +8,9 @@ struct CommandTests {
         (["start"], .setMode(.resident)),
         (["mode", "native"], .setMode(.native)),
         (["mode"], .showMode),
+        (["login"], .showLogin),
+        (["login", "on"], .setLogin(true)),
+        (["login", "off"], .setLogin(false)),
         (["previous"], .change(.previous, ChangeOptions())),
         (["list", "--collection", "natures"], .list(collection: "natures")),
         (["random", "--collection", "natures", "--dry-run"],
@@ -22,7 +25,7 @@ struct CommandTests {
     }
 
     @Test(arguments: [
-        ["foo"], ["mode", "foo"], ["set"], ["status", "extra"], ["previous", "--collection", "a"],
+        ["foo"], ["mode", "foo"], ["login", "maybe"], ["login", "on", "extra"], ["set"], ["status", "extra"], ["previous", "--collection", "a"],
         ["random", "--transition"], ["random", "--transition", "spin"], ["random", "--duration", "abc"],
     ])
     func rejects(arguments: [String]) {

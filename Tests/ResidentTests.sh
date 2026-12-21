@@ -1,23 +1,23 @@
 #!/bin/sh
 set -eu
-wall=.build/release/wall
-test "$("$wall" status)" = Native
-before=$("$wall" current)
-history=$("$wall" history)
-config="$HOME/.config/wall/config.json"
+tenture=.build/release/tenture
+test "$("$tenture" status)" = Native
+before=$("$tenture" current)
+history=$("$tenture" history)
+config="$HOME/.config/tenture/config.json"
 saved=$(mktemp)
 cp "$config" "$saved"
-trap '"$wall" stop; cp "$saved" "$config"; rm "$saved"' EXIT
-"$wall" mode resident
+trap '"$tenture" stop; cp "$saved" "$config"; rm "$saved"' EXIT
+"$tenture" mode resident
 grep -q '"mode" : "resident"' "$config"
-test "$("$wall" status)" = 'Resident active'
-"$wall" random --transition wipe | grep 'in resident mode'
-test "$("$wall" current)" != "$before"
-"$wall" previous --transition grow | grep 'in resident mode'
-test "$("$wall" current)" = "$before"
-"$wall" mode native
+test "$("$tenture" status)" = 'Resident active'
+"$tenture" random --transition wipe | grep 'in resident mode'
+test "$("$tenture" current)" != "$before"
+"$tenture" previous --transition grow | grep 'in resident mode'
+test "$("$tenture" current)" = "$before"
+"$tenture" mode native
 grep -q '"mode" : "native"' "$config"
-test "$("$wall" status)" = Native
-test "$("$wall" current)" = "$before"
-test "$("$wall" history)" = "$history"
+test "$("$tenture" status)" = Native
+test "$("$tenture" current)" = "$before"
+test "$("$tenture" history)" = "$history"
 echo "Resident smoke test passed"

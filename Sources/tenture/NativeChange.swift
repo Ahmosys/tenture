@@ -1,5 +1,5 @@
 import AppKit
-import WallCore
+import TentureCore
 
 // Let macOS own the wallpaper: cover the desktop with its current image, animate
 // to the new one and update the native setting underneath.
@@ -8,8 +8,8 @@ func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [
     let images = await decodeImages(Set(request.paths.values).union(current.values), filling: pixelSize(screens))
     var destinations = [String: CGImage]()
     for screen in screens {
-        guard let path = request.paths[screen.displayID] else { throw WallError.noDisplay }
-        guard let image = images[path] else { throw WallError.cannotDecode(path: path) }
+        guard let path = request.paths[screen.displayID] else { throw TentureError.noDisplay }
+        guard let image = images[path] else { throw TentureError.cannotDecode(path: path) }
         destinations[screen.displayID] = image
     }
 
@@ -45,5 +45,5 @@ func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [
     // Leave macOS enough time to draw before removing the cover.
     try await Task.sleep(until: updated + .milliseconds(650), clock: .continuous)
     stages.forEach { $0.window.orderOut(nil) }
-    guard failures.isEmpty else { throw WallError.nativeChangeFailed(failures) }
+    guard failures.isEmpty else { throw TentureError.nativeChangeFailed(failures) }
 }

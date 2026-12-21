@@ -1,10 +1,10 @@
 import AppKit
 import IOSurface
 import os
-import WallCore
+import TentureCore
 
-private nonisolated let log = Logger(subsystem: "local.wall", category: "resident")
-private nonisolated let requests = DispatchQueue(label: "wall.requests")
+private nonisolated let log = Logger(subsystem: "local.tenture", category: "resident")
+private nonisolated let requests = DispatchQueue(label: "tenture.requests")
 
 private final class Desktop {
     static let shared = Desktop()
@@ -63,8 +63,8 @@ private nonisolated func render(_ payload: UnsafeRawBufferPointer) throws -> Sna
     let (request, images) = try FramePayload.decode(payload, displays: displays)
     let done = DispatchSemaphore(value: 0)
     guard onMain({ Desktop.shared.show(request, images: images, generation: generation) { done.signal() } })
-    else { throw WallError.invalidFrame("displays changed") }
-    guard done.wait(timeout: .now() + request.seconds + 3) == .success else { throw WallError.animationTimedOut }
+    else { throw TentureError.invalidFrame("displays changed") }
+    guard done.wait(timeout: .now() + request.seconds + 3) == .success else { throw TentureError.animationTimedOut }
     return request.paths
 }
 
@@ -103,7 +103,7 @@ func serve() throws -> Never {
         MainActor.assumeIsolated { Desktop.shared.rebuild() }
     }
     guard let port = CFMessagePortCreateLocal(nil, residentPortName as CFString, receive, nil, nil)
-    else { throw WallError.residentDidNotStart }
+    else { throw TentureError.residentDidNotStart }
     try save(load(Files.nativeHistory, fallback: History()), to: Files.residentHistory)
     CFMessagePortSetDispatchQueue(port, requests)
     log.notice("Started")

@@ -1,15 +1,15 @@
 import AppKit
-import WallCore
+import TentureCore
 
 private func samples(_ settings: Settings) throws -> [String] {
     let paths = settings.images().shuffled().prefix(Effect.allCases.count).map(\.path)
-    guard !paths.isEmpty else { throw WallError.noImages(directory: settings.root.path) }
+    guard !paths.isEmpty else { throw TentureError.noImages(directory: settings.root.path) }
     return paths
 }
 
 private func play(_ index: Int, on stages: [Stage], paths: [String], size: CGSize, seconds: Double) async throws {
     let path = paths[index % paths.count]
-    guard let image = await decodeImages([path], filling: size)[path] else { throw WallError.cannotDecode(path: path) }
+    guard let image = await decodeImages([path], filling: size)[path] else { throw TentureError.cannotDecode(path: path) }
     let effect = Effect.allCases[index]
     await withCheckedContinuation { continuation in
         Stage.transition(stages, effect: effect, seconds: seconds, contents: { _ in image }) { continuation.resume() }
@@ -32,7 +32,7 @@ func demo(_ settings: Settings, screens: [NSScreen], seconds: Double) async thro
 
 // Loop over the effects in a window until it is closed.
 func preview(_ settings: Settings, seconds: Double) async throws {
-    guard let screen = NSScreen.main else { throw WallError.noDisplay }
+    guard let screen = NSScreen.main else { throw TentureError.noDisplay }
     let paths = try samples(settings)
     let size = CGSize(width: 1792, height: 1008)
     let stage = Stage(screen, kind: .preview)
@@ -50,7 +50,7 @@ func preview(_ settings: Settings, seconds: Double) async throws {
     try await Task.sleep(for: .milliseconds(800))
     while true {
         for (index, effect) in Effect.allCases.enumerated() {
-            stage.window.title = "Wall   /   \(effect.rawValue.capitalized)   ·   \(index + 1) of \(Effect.allCases.count)   —   Esc to close"
+            stage.window.title = "Tenture   /   \(effect.rawValue.capitalized)   ·   \(index + 1) of \(Effect.allCases.count)   —   Esc to close"
             try await play(index, on: [stage], paths: paths, size: size, seconds: seconds)
             try await Task.sleep(for: .seconds(1))
         }

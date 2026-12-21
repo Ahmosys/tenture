@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WallCore
+@testable import TentureCore
 
 struct ChangeQueueTests {
     // flock belongs to the open file, so threads compete like processes do.
@@ -39,8 +39,8 @@ struct ChangeQueueTests {
     @Test func `an error releases the lock`() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        #expect(throws: WallError.noDisplay) {
-            try ChangeQueue.withLatestRequest(in: directory) { throw WallError.noDisplay }
+        #expect(throws: TentureError.noDisplay) {
+            try ChangeQueue.withLatestRequest(in: directory) { throw TentureError.noDisplay }
         }
         #expect(try ChangeQueue.withLatestRequest(in: directory) { 1 } == 1)
     }

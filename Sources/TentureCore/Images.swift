@@ -4,7 +4,7 @@ import ImageIO
 
 // Decode at the smallest size that still fills `size`.
 // cache: false keeps ImageIO from retaining a second decoded copy.
-package func decodeImage(_ path: String, filling size: CGSize, cache: Bool = true) throws(WallError) -> CGImage {
+package func decodeImage(_ path: String, filling size: CGSize, cache: Bool = true) throws(TentureError) -> CGImage {
     let url = URL(fileURLWithPath: path)
     guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: cache] as CFDictionary),
           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],

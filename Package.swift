@@ -6,10 +6,10 @@ let approachableConcurrency: [SwiftSetting] = [
     .enableUpcomingFeature("InferIsolatedConformances"),
 ]
 
-let package = Package(name: "Wall", platforms: [.macOS(.v14)], targets: [
+let package = Package(name: "Tenture", platforms: [.macOS(.v14)], targets: [
     // No UI: callers decide where this code runs.
-    .target(name: "WallCore", swiftSettings: approachableConcurrency),
-    .executableTarget(name: "wall", dependencies: ["WallCore"],
+    .target(name: "TentureCore", swiftSettings: approachableConcurrency),
+    .executableTarget(name: "tenture", dependencies: ["TentureCore"],
                       swiftSettings: approachableConcurrency + [.defaultIsolation(MainActor.self)]),
-    .testTarget(name: "WallCoreTests", dependencies: ["WallCore"], swiftSettings: approachableConcurrency),
+    .testTarget(name: "TentureCoreTests", dependencies: ["TentureCore"], swiftSettings: approachableConcurrency),
 ])

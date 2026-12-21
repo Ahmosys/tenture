@@ -1,7 +1,7 @@
 // Desktop overlay and wipe adapted from Paul Couach's WalBridge (see LICENSE-WalBridge).
 import AppKit
 import QuartzCore
-import WallCore
+import TentureCore
 
 extension NSScreen {
     var displayID: String {
@@ -53,7 +53,7 @@ final class Stage {
         switch kind {
         case .preview:
             window.center()
-            window.title = "Wall"
+            window.title = "Tenture"
         case .desktop:
             window.animationBehavior = .none
             window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)

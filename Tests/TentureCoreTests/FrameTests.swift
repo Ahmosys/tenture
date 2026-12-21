@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import IOSurface
 import Testing
-@testable import WallCore
+@testable import TentureCore
 
 struct FrameTests {
     private let request = RenderRequest(paths: ["1": "/a", "2": "/a"], effect: .wipe, seconds: 1)
@@ -44,12 +44,12 @@ struct FrameTests {
 
     @Test func `trailing bytes and changed displays are rejected`() throws {
         let data = try payload()
-        #expect(throws: WallError.self) { try decode(data + [0], displays: ["1", "2"]) }
-        #expect(throws: WallError.self) { try decode(data, displays: ["1"]) }
+        #expect(throws: TentureError.self) { try decode(data + [0], displays: ["1", "2"]) }
+        #expect(throws: TentureError.self) { try decode(data, displays: ["1"]) }
     }
 
     @Test func `a missing file cannot be decoded`() {
-        #expect(throws: WallError.cannotDecode(path: "/missing")) {
+        #expect(throws: TentureError.cannotDecode(path: "/missing")) {
             try decodeImage("/missing", filling: CGSize(width: 10, height: 10))
         }
     }

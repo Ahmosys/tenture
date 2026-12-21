@@ -1,5 +1,5 @@
 import AppKit
-import WallCore
+import TentureCore
 
 nonisolated enum ResidentMessage: Int32 { case snapshot, render, stop }
 
@@ -8,7 +8,7 @@ nonisolated struct RenderReply: Codable {
     var error: String?
 }
 
-nonisolated let residentPortName = "local.wall.resident.\(getuid())"
+nonisolated let residentPortName = "local.tenture.resident.\(getuid())"
 
 struct ResidentClient {
     private let port: CFMessagePort
@@ -28,8 +28,8 @@ struct ResidentClient {
                                             CFRunLoopMode.defaultMode.rawValue, &result)
         guard code == kCFMessagePortSuccess, let data = result?.takeRetainedValue(),
               let reply = try? JSONDecoder().decode(RenderReply.self, from: data as Data)
-        else { throw WallError.residentUnavailable(code: code) }
-        if let error = reply.error { throw WallError.residentRejected(error) }
+        else { throw TentureError.residentUnavailable(code: code) }
+        if let error = reply.error { throw TentureError.residentRejected(error) }
         return reply.paths
     }
 
@@ -52,7 +52,7 @@ struct ResidentClient {
             if !isRunning { return }
             usleep(30_000)
         }
-        throw WallError.residentDidNotStop
+        throw TentureError.residentDidNotStop
     }
 
     @discardableResult
@@ -68,13 +68,13 @@ struct ResidentClient {
             if waitpid(pid, &status, WNOHANG) == pid { break }
             usleep(50_000)
         }
-        throw WallError.residentDidNotStart
+        throw TentureError.residentDidNotStart
     }
 
     // Foundation.Process keeps the child in the caller's session, so closing the
     // terminal or launcher session can take the resident with it.
     private static func spawnDetached(_ arguments: [String]) throws -> pid_t {
-        guard let executable = Bundle.main.executablePath else { throw WallError.residentDidNotStart }
+        guard let executable = Bundle.main.executablePath else { throw TentureError.residentDidNotStart }
         var attributes: posix_spawnattr_t?
         var actions: posix_spawn_file_actions_t?
         posix_spawnattr_init(&attributes)

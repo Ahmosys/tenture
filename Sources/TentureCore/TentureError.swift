@@ -1,6 +1,6 @@
 import Foundation
 
-package enum WallError: Error, Equatable, LocalizedError {
+package enum TentureError: Error, Equatable, LocalizedError {
     case usage
     case unreadable(path: String, reason: String)
     case cannotDecode(path: String)

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WallCore
+@testable import TentureCore
 
 struct CommandTests {
     @Test(arguments: [
@@ -26,11 +26,11 @@ struct CommandTests {
         ["random", "--transition"], ["random", "--transition", "spin"], ["random", "--duration", "abc"],
     ])
     func rejects(arguments: [String]) {
-        #expect(throws: WallError.usage) { try Command(arguments: arguments) }
+        #expect(throws: TentureError.usage) { try Command(arguments: arguments) }
     }
 
     @Test(arguments: ["0", "6", "nan"])
     func `duration must stay in range`(value: String) {
-        #expect(throws: WallError.self) { try Command(arguments: ["random", "--duration", value]) }
+        #expect(throws: TentureError.self) { try Command(arguments: ["random", "--duration", value]) }
     }
 }

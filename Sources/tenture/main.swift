@@ -1,11 +1,11 @@
 import AppKit
 import UniformTypeIdentifiers
-import WallCore
+import TentureCore
 
 nonisolated enum Files {
     private static let home = FileManager.default.homeDirectoryForCurrentUser
-    static let config = home.appendingPathComponent(".config/wall/config.json")
-    static let storage = home.appendingPathComponent("Library/Application Support/WallCLI")
+    static let config = home.appendingPathComponent(".config/tenture/config.json")
+    static let storage = home.appendingPathComponent("Library/Application Support/Tenture")
     static let nativeHistory = storage.appendingPathComponent("history.json")
     static let residentHistory = storage.appendingPathComponent("resident-history.json")
 }
@@ -33,7 +33,7 @@ func runApp(timeout: Duration? = nil, _ operation: @escaping () async throws -> 
     if let timeout {
         Task {
             try? await Task.sleep(for: timeout)
-            fail(WallError.animationTimedOut)
+            fail(TentureError.animationTimedOut)
         }
     }
     NSApplication.shared.run()
@@ -42,7 +42,7 @@ func runApp(timeout: Duration? = nil, _ operation: @escaping () async throws -> 
 
 func connectedScreens() throws -> [NSScreen] {
     let screens = NSScreen.screens
-    guard !screens.isEmpty else { throw WallError.noDisplay }
+    guard !screens.isEmpty else { throw TentureError.noDisplay }
     return screens
 }
 
@@ -84,11 +84,11 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     switch selection {
     case .previous:
         guard let last = history.back(from: current, displays: screens.map(\.displayID))
-        else { throw WallError.noEarlierWallpaper }
+        else { throw TentureError.noEarlierWallpaper }
         destinations = last
     case .random(let collection):
         guard let file = history.draw(settings.images(collection: collection), collection: collection, current: current)
-        else { throw WallError.noDifferentWallpaper }
+        else { throw TentureError.noDifferentWallpaper }
         destinations = onEveryScreen(file)
     case .set(let file):
         destinations = onEveryScreen(file)

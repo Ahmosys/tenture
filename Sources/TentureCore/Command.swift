@@ -31,14 +31,14 @@ package enum Command: Equatable {
     case setMode(WallpaperMode)
 
     package static let usage = """
-    wallctl random [--collection NAME] | previous | pick | set PATH
+    tenture random [--collection NAME] | previous | pick | set PATH
             [--transition grow|wipe|slide|fade|random] [--duration 0.1...5] [--dry-run]
-    wallctl list [--collection NAME] | current | history | demo | preview
-    wallctl mode [resident|native] | start | status | stop
-    Settings: ~/.config/wall/config.json
+    tenture list [--collection NAME] | current | history | demo | preview
+    tenture mode [resident|native] | start | status | stop
+    Settings: ~/.config/tenture/config.json
     """
 
-    package init(arguments: [String]) throws(WallError) {
+    package init(arguments: [String]) throws(TentureError) {
         var rest = arguments[...]
         let name = rest.popFirst() ?? "preview"
         switch name {
@@ -90,7 +90,7 @@ package enum Command: Equatable {
     }
 
     private static func options(_ rest: inout ArraySlice<String>, collection allowed: Bool = false,
-                                defaults: ChangeOptions = ChangeOptions()) throws(WallError) -> (ChangeOptions, String?) {
+                                defaults: ChangeOptions = ChangeOptions()) throws(TentureError) -> (ChangeOptions, String?) {
         var options = defaults
         var collection: String?
         while let flag = rest.popFirst() {
@@ -109,18 +109,18 @@ package enum Command: Equatable {
         return (options, collection)
     }
 
-    private static func transition(_ value: String) throws(WallError) -> Transition {
+    private static func transition(_ value: String) throws(TentureError) -> Transition {
         guard let transition = Transition(rawValue: value) else { throw .usage }
         return transition
     }
 
-    private static func duration(_ value: String) throws(WallError) -> Double {
+    private static func duration(_ value: String) throws(TentureError) -> Double {
         guard let seconds = Double(value) else { throw .usage }
         return try validDuration(seconds)
     }
 }
 
-package func validDuration(_ seconds: Double) throws(WallError) -> Double {
+package func validDuration(_ seconds: Double) throws(TentureError) -> Double {
     guard (0.1...5).contains(seconds) else { throw .invalidDuration(seconds) }
     return seconds
 }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WallCore
+@testable import TentureCore
 
 struct HistoryTests {
     @Test func `shuffle shows every image before repeating`() throws {

@@ -56,7 +56,7 @@ package enum FramePayload {
         }
         let header = try JSONEncoder().encode(Header(request: request, frames: sources.map(\.frame)))
         let total = sources.reduce(prefix + header.count) { $0 + $1.frame.byteCount }
-        guard total <= maxBytes else { throw WallError.frameTooLarge }
+        guard total <= maxBytes else { throw TentureError.frameTooLarge }
 
         var data = Data(count: total)
         try data.withUnsafeMutableBytes { bytes in
@@ -68,7 +68,7 @@ package enum FramePayload {
                 guard let context = CGContext(data: pixels.baseAddress, width: frame.width, height: frame.height,
                                               bitsPerComponent: 8, bytesPerRow: frame.rowBytes,
                                               space: colorSpace(frame.profile), bitmapInfo: format)
-                else { throw WallError.cannotDecode(path: frame.path) }
+                else { throw TentureError.cannotDecode(path: frame.path) }
                 context.setBlendMode(.copy)
                 context.draw(image, in: CGRect(x: 0, y: 0, width: frame.width, height: frame.height))
                 offset += frame.byteCount
@@ -82,29 +82,29 @@ package enum FramePayload {
     // whole image, and malloc then keeps those pages in the resident.
     package static func decode(_ bytes: UnsafeRawBufferPointer,
                                displays: Set<String>) throws -> (RenderRequest, [String: IOSurface]) {
-        guard bytes.count <= maxBytes else { throw WallError.frameTooLarge }
-        guard bytes.count > prefix else { throw WallError.invalidFrame("too short") }
+        guard bytes.count <= maxBytes else { throw TentureError.frameTooLarge }
+        guard bytes.count > prefix else { throw TentureError.invalidFrame("too short") }
         let length = Int(UInt32(littleEndian: bytes.loadUnaligned(as: UInt32.self)))
-        guard length <= bytes.count - prefix else { throw WallError.invalidFrame("truncated header") }
+        guard length <= bytes.count - prefix else { throw TentureError.invalidFrame("truncated header") }
         let header = try JSONDecoder().decode(Header.self, from: Data(bytes[prefix..<prefix + length]))
         let request = header.request
         _ = try validDuration(request.seconds)
         guard !displays.isEmpty, Set(request.paths.keys) == displays
-        else { throw WallError.invalidFrame("displays changed") }
+        else { throw TentureError.invalidFrame("displays changed") }
         guard header.frames.count <= displays.count,
               Set(header.frames.map(\.path)) == Set(request.paths.values)
-        else { throw WallError.invalidFrame("images do not match the request") }
+        else { throw TentureError.invalidFrame("images do not match the request") }
 
         var offset = prefix + length
         var surfaces = [String: IOSurface]()
         for frame in header.frames {
             guard (1...32768).contains(frame.width), (1...32768).contains(frame.height),
                   frame.byteCount <= bytes.count - offset, surfaces[frame.path] == nil
-            else { throw WallError.invalidFrame("bad image size") }
+            else { throw TentureError.invalidFrame("bad image size") }
             surfaces[frame.path] = try surface(frame, pixels: bytes[offset..<offset + frame.byteCount])
             offset += frame.byteCount
         }
-        guard offset == bytes.count else { throw WallError.invalidFrame("trailing data") }
+        guard offset == bytes.count else { throw TentureError.invalidFrame("trailing data") }
         return (request, surfaces)
     }
 
@@ -112,7 +112,7 @@ package enum FramePayload {
         guard let surface = IOSurface(properties: [
             .width: frame.width, .height: frame.height,
             .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA,
-        ]), surface.lock(options: [], seed: nil) == 0 else { throw WallError.invalidFrame("no graphics memory") }
+        ]), surface.lock(options: [], seed: nil) == 0 else { throw TentureError.invalidFrame("no graphics memory") }
         defer { surface.unlock(options: [], seed: nil) }
         let target = UnsafeMutableRawBufferPointer(start: surface.baseAddress, count: surface.allocationSize)
         for row in 0..<frame.height {

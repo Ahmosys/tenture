@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WallCore
+@testable import TentureCore
 
 struct SettingsTests {
     private func withDirectory(_ body: (URL) throws -> Void) throws {
@@ -34,7 +34,7 @@ struct SettingsTests {
         try withDirectory { directory in
             let file = directory.appendingPathComponent("config.json")
             try Data("{".utf8).write(to: file)
-            #expect(throws: WallError.self) { try load(file, fallback: Settings()) }
+            #expect(throws: TentureError.self) { try load(file, fallback: Settings()) }
         }
     }
 

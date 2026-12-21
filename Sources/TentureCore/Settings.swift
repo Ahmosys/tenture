@@ -44,7 +44,7 @@ package struct Settings: Codable {
         let existing = fm.fileExists(atPath: target.path)
             ? try Data(contentsOf: target) : try JSONEncoder().encode(Settings())
         guard var object = try JSONSerialization.jsonObject(with: existing) as? [String: Any]
-        else { throw WallError.unreadable(path: target.path, reason: "not a JSON object") }
+        else { throw TentureError.unreadable(path: target.path, reason: "not a JSON object") }
         object["mode"] = mode.rawValue
         // Avoid writing 1.1 as 1.1000000000000001.
         if let value = object["duration"] as? Double {
@@ -62,5 +62,5 @@ package struct Settings: Codable {
 package func load<T: Decodable>(_ file: URL, fallback: T) throws -> T {
     guard FileManager.default.fileExists(atPath: file.path) else { return fallback }
     do { return try JSONDecoder().decode(T.self, from: Data(contentsOf: file)) }
-    catch { throw WallError.unreadable(path: file.path, reason: "\(error)") }
+    catch { throw TentureError.unreadable(path: file.path, reason: "\(error)") }
 }

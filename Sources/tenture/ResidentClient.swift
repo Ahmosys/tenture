@@ -1,15 +1,38 @@
-import AppKit
+import Foundation
 import TentureCore
 
 /// Requests the CLI can send to the resident.
-nonisolated enum ResidentMessage: Int32 { case snapshot, render, stop }
+nonisolated enum ResidentMessage: Int32 { case state, render, stop }
+
+/// A connected display, described without AppKit.
+nonisolated struct Display: Codable {
+    /// Core Graphics display ID, used as the key of every `Snapshot`.
+    let id: String
+    /// Name shown to the user.
+    let name: String
+    /// Size in pixels.
+    let size: CGSize
+}
+
+/// Displays and the wallpaper on each one.
+nonisolated struct DesktopState: Codable {
+    /// Connected displays.
+    var displays = [Display]()
+    /// Wallpaper of each display. An unknown one is left out.
+    var paths = Snapshot()
+}
 
 /// Answer of the resident to any message.
-nonisolated struct RenderReply: Codable {
-    /// Wallpapers on screen after the request.
-    var paths = Snapshot()
+nonisolated struct ResidentReply: Codable {
+    /// Displays and wallpapers after the request.
+    var state = DesktopState()
     /// Reason of the failure, or `nil` on success.
     var error: String?
+}
+
+/// Return the pixel size needed to fill the largest display.
+func pixelSize(_ displays: [Display]) -> CGSize {
+    displays.reduce(.zero) { CGSize(width: max($0.width, $1.size.width), height: max($0.height, $1.size.height)) }
 }
 
 /// Name of the local message port, unique per user.
@@ -31,28 +54,24 @@ struct ResidentClient {
 
     /// Send a message and wait for the reply, for up to 20 seconds.
     @discardableResult
-    private func send(_ message: ResidentMessage, _ payload: Data = Data()) throws -> Snapshot {
+    private func send(_ message: ResidentMessage, _ payload: Data = Data()) throws -> DesktopState {
         var result: Unmanaged<CFData>?
         let code = CFMessagePortSendRequest(port, message.rawValue, payload as CFData, 2, 20,
                                             CFRunLoopMode.defaultMode.rawValue, &result)
         guard code == kCFMessagePortSuccess, let data = result?.takeRetainedValue(),
-              let reply = try? JSONDecoder().decode(RenderReply.self, from: data as Data)
+              let reply = try? JSONDecoder().decode(ResidentReply.self, from: data as Data)
         else { throw TentureError.residentUnavailable(code: code) }
         if let error = reply.error { throw TentureError.residentRejected(error) }
-        return reply.paths
+        return reply.state
     }
 
-    /// Return the wallpapers the resident is showing.
-    func snapshot() throws -> Snapshot { try send(.snapshot) }
+    /// Return the displays and the wallpapers the resident is showing.
+    func state() throws -> DesktopState { try send(.state) }
 
-    /// Decode the images of a request and have the resident animate them.
+    /// Have the resident animate to decoded images.
     ///
     /// Returns once the animation has finished on every display.
-    func render(_ request: RenderRequest, filling size: CGSize) throws {
-        var images = [String: CGImage]()
-        for path in Set(request.paths.values) {
-            images[path] = try decodeImage(path, filling: size, cache: false)
-        }
+    func render(_ request: RenderRequest, images: [DecodedImage]) throws {
         try send(.render, FramePayload.encode(request, images: images))
     }
 
@@ -75,7 +94,7 @@ struct ResidentClient {
         let pid = try spawnDetached(["serve"])
         for _ in 0..<100 {
             if let client = ResidentClient() {
-                _ = try client.snapshot()
+                _ = try client.state()
                 return client
             }
             var status: Int32 = 0

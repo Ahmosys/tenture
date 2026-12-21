@@ -19,15 +19,18 @@ package struct History: Codable {
     ///   - files: Candidates.
     ///   - collection: Collection they come from. Each one has its own cycle.
     ///   - current: Wallpapers on screen, never drawn again right away.
+    ///   - prepared: Path drawn in advance, used when it is still a valid draw.
     /// - Returns: The image, or `nil` when every candidate is already displayed.
-    package mutating func draw(_ files: [URL], collection: String?, current: Snapshot) -> URL? {
+    package mutating func draw(_ files: [URL], collection: String?, current: Snapshot,
+                               preferring prepared: String? = nil) -> URL? {
         let key = collection.map { "folder/" + $0 } ?? "all"
         let displayed = Set(current.values)
         let available = files.filter { !displayed.contains($0.path) }
         let seen = Set(used[key] ?? [])
         let remaining = available.filter { !seen.contains($0.path) }
         if remaining.isEmpty { used[key] = [] }
-        guard let next = (remaining.isEmpty ? available : remaining).randomElement() else { return nil }
+        let pool = remaining.isEmpty ? available : remaining
+        guard let next = pool.first(where: { $0.path == prepared }) ?? pool.randomElement() else { return nil }
         used[key, default: []].append(next.path)
         return next
     }

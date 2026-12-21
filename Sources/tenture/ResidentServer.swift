@@ -27,6 +27,15 @@ private final class Desktop {
     /// IDs of the displays a request must cover.
     var displays: Set<String> { Set(stages.map(\.screen.displayID)) }
 
+    /// Displays and wallpapers, as the CLI needs them. macOS answers for a display without a stage image.
+    var state: DesktopState {
+        var state = DesktopState(displays: stages.map { Display($0.screen) }, paths: paths)
+        for stage in stages where paths[stage.screen.displayID] == nil {
+            state.paths[stage.screen.displayID] = nativeWallpaper(of: stage.screen)
+        }
+        return state
+    }
+
     /// Recreate the windows for the connected screens and restore their wallpapers.
     func rebuild() {
         generation += 1
@@ -111,7 +120,7 @@ private final class Desktop {
             guard try load(Files.config, fallback: Settings()).syncNative ?? true else { return }
             for stage in stages {
                 guard let path = paths[stage.screen.displayID],
-                      NSWorkspace.shared.desktopImageURL(for: stage.screen)?.path != path else { continue }
+                      nativeWallpaper(of: stage.screen) != path else { continue }
                 try NSWorkspace.shared.setDesktopImageURL(URL(fileURLWithPath: path), for: stage.screen, options: [:])
                 log.info("Updated the macOS wallpaper of display \(stage.screen.displayID, privacy: .public)")
             }
@@ -126,38 +135,40 @@ private nonisolated func onMain<T: Sendable>(_ body: @MainActor () throws -> T) 
     try DispatchQueue.main.sync { try MainActor.assumeIsolated(body) }
 }
 
-/// Handle a render message and return the wallpapers on screen.
+/// Handle a render message.
 ///
 /// `CFMessagePort` wants the reply when its callback returns, so this queue blocks until Core Animation
 /// finishes. The main thread never waits, and the CLI holds the change lock for the same time.
-private nonisolated func render(_ payload: UnsafeRawBufferPointer) throws -> Snapshot {
+private nonisolated func render(_ payload: UnsafeRawBufferPointer) throws {
     let (generation, displays) = onMain { (Desktop.shared.generation, Desktop.shared.displays) }
     let (request, images) = try FramePayload.decode(payload, displays: displays)
     let done = DispatchSemaphore(value: 0)
     guard onMain({ Desktop.shared.show(request, images: images, generation: generation) { done.signal() } })
     else { throw TentureError.invalidFrame("displays changed") }
     guard done.wait(timeout: .now() + request.seconds + 3) == .success else { throw TentureError.animationTimedOut }
-    return request.paths
 }
 
 /// Dispatch a message to its handler and turn any error into a reply.
-private nonisolated func reply(to id: Int32, _ payload: UnsafeRawBufferPointer) -> RenderReply {
+private nonisolated func reply(to id: Int32, _ payload: UnsafeRawBufferPointer) -> ResidentReply {
     switch ResidentMessage(rawValue: id) {
-    case .snapshot:
-        return RenderReply(paths: onMain { Desktop.shared.paths })
+    case .state:
+        return ResidentReply(state: onMain { Desktop.shared.state })
     case .stop:
         log.notice("Stopping")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { exit(0) }
-        return RenderReply()
+        return ResidentReply()
     case .render:
-        do { return RenderReply(paths: try render(payload)) }
+        do {
+            try render(payload)
+            return ResidentReply()
+        }
         catch {
             log.error("Render failed: \(error.localizedDescription, privacy: .public)")
-            return RenderReply(error: error.localizedDescription)
+            return ResidentReply(error: error.localizedDescription)
         }
     case nil:
         log.error("Unknown message \(id)")
-        return RenderReply(error: "Unknown message \(id)")
+        return ResidentReply(error: "Unknown message \(id)")
     }
 }
 

@@ -20,27 +20,96 @@ package struct RenderRequest: Codable, Equatable, Sendable {
     }
 }
 
-/// Message carrying decoded images from the CLI to the resident.
-///
-/// The short-lived CLI decodes the images, so ImageIO caches never stay in the resident.
-///
-/// Layout: `UInt32` header length (little endian), JSON header, then packed BGRA rows, once per unique
-/// wallpaper.
-package enum FramePayload {
-    /// Description of one image. Its pixels follow the header, in the same order.
-    private struct Frame: Codable {
-        let path: String
-        let width: Int
-        let height: Int
-        /// ICC profile of the pixels, or `nil` for sRGB.
-        let profile: Data?
+/// Description of a decoded image, without its pixels.
+struct Frame: Codable, Equatable {
+    let path: String
+    let width: Int
+    let height: Int
+    /// ICC profile of the pixels, or `nil` for sRGB.
+    let profile: Data?
 
-        /// Bytes per row, without padding.
-        var rowBytes: Int { width * 4 }
-        /// Bytes of the whole image.
-        var byteCount: Int { rowBytes * height }
+    /// Bytes per row, without padding.
+    var rowBytes: Int { width * 4 }
+    /// Bytes of the whole image.
+    var byteCount: Int { rowBytes * height }
+
+    /// Color space of the pixels. sRGB replaces a missing or unusable profile.
+    var colorSpace: CGColorSpace {
+        profile.flatMap { CGColorSpace(iccData: $0 as CFData) } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+    }
+}
+
+/// An image decoded to packed BGRA rows.
+package struct DecodedImage {
+    let frame: Frame
+    let pixels: Data
+
+    /// Image file.
+    package var path: String { frame.path }
+
+    /// Reuse pixels that are already decoded.
+    init(frame: Frame, pixels: Data) {
+        self.frame = frame
+        self.pixels = pixels
     }
 
+    /// Decode a file at the smallest size that still fills `size`.
+    package init(_ path: String, filling size: CGSize) throws(TentureError) {
+        try self.init(decodeImage(path, filling: size, cache: false), path: path)
+    }
+
+    /// Draw an image to premultiplied BGRA, the native format of the surfaces.
+    init(_ image: CGImage, path: String) throws(TentureError) {
+        // Keep the source profile, so wide-gamut images are not clipped to sRGB.
+        let space = image.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
+        let frame = Frame(path: path, width: image.width, height: image.height, profile: space?.copyICCData() as Data?)
+        let format = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+        var pixels = Data(count: frame.byteCount)
+        let isDrawn = pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: frame.width, height: frame.height,
+                                          bitsPerComponent: 8, bytesPerRow: frame.rowBytes,
+                                          space: frame.colorSpace, bitmapInfo: format) else { return false }
+            context.setBlendMode(.copy)
+            context.draw(image, in: CGRect(x: 0, y: 0, width: frame.width, height: frame.height))
+            return true
+        }
+        guard isDrawn else { throw .cannotDecode(path: path) }
+        self.init(frame: frame, pixels: pixels)
+    }
+}
+
+/// Binary layout shared by the messages and the prepared image: `UInt32` header length (little endian),
+/// JSON header, then raw pixels.
+enum Packed {
+    /// Size of the header length.
+    private static let prefix = MemoryLayout<UInt32>.size
+
+    /// Build the bytes of a header followed by pixels.
+    static func join(_ header: some Encodable, _ pixels: [Data]) throws -> Data {
+        let json = try JSONEncoder().encode(header)
+        var data = Data(capacity: pixels.reduce(prefix + json.count) { $0 + $1.count })
+        withUnsafeBytes(of: UInt32(json.count).littleEndian) { data.append(contentsOf: $0) }
+        data.append(json)
+        for part in pixels { data.append(part) }
+        return data
+    }
+
+    /// Decode the header and locate the pixels.
+    static func split<Header: Decodable>(_ bytes: UnsafeRawBufferPointer,
+                                         as type: Header.Type) throws -> (header: Header, pixels: Range<Int>) {
+        guard bytes.count > prefix else { throw TentureError.invalidFrame("too short") }
+        let length = Int(UInt32(littleEndian: bytes.loadUnaligned(as: UInt32.self)))
+        guard length <= bytes.count - prefix else { throw TentureError.invalidFrame("truncated header") }
+        let header = try JSONDecoder().decode(type, from: Data(bytes[prefix..<prefix + length]))
+        return (header, prefix + length..<bytes.count)
+    }
+}
+
+/// Message carrying decoded images from the CLI to the resident.
+///
+/// The short-lived CLI decodes the images, so ImageIO caches never stay in the resident. The pixels follow
+/// the header, once per unique wallpaper.
+package enum FramePayload {
     /// JSON part of the message.
     private struct Header: Codable {
         let request: RenderRequest
@@ -49,53 +118,13 @@ package enum FramePayload {
 
     /// Largest message accepted, 512 MB.
     private static let maxBytes = 512 * 1024 * 1024
-    /// Size of the header length.
-    private static let prefix = MemoryLayout<UInt32>.size
-    /// Color space of images without a usable profile.
-    private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
-    /// Premultiplied BGRA, the native format of the surfaces.
-    private static let format = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
-
-    /// Return the source profile, so wide-gamut images are not clipped to sRGB.
-    private static func profile(of image: CGImage) -> Data? {
-        guard let space = image.colorSpace, space.model == .rgb, space.supportsOutput else { return nil }
-        return space.copyICCData() as Data?
-    }
-
-    /// Return the color space of an ICC profile, or sRGB.
-    private static func colorSpace(_ profile: Data?) -> CGColorSpace {
-        profile.flatMap { CGColorSpace(iccData: $0 as CFData) } ?? sRGB
-    }
 
     /// Build the message for a request.
     ///
-    /// - Parameter images: Decoded image of each path in the request.
-    package static func encode(_ request: RenderRequest, images: [String: CGImage]) throws -> Data {
-        let sources = images.map { path, image in
-            (frame: Frame(path: path, width: image.width, height: image.height, profile: profile(of: image)),
-             image: image)
-        }
-        let header = try JSONEncoder().encode(Header(request: request, frames: sources.map(\.frame)))
-        let total = sources.reduce(prefix + header.count) { $0 + $1.frame.byteCount }
-        guard total <= maxBytes else { throw TentureError.frameTooLarge }
-
-        var data = Data(count: total)
-        try data.withUnsafeMutableBytes { bytes in
-            bytes.storeBytes(of: UInt32(header.count).littleEndian, as: UInt32.self)
-            bytes[prefix...].copyBytes(from: header)
-            var offset = prefix + header.count
-            for (frame, image) in sources {
-                let pixels = UnsafeMutableRawBufferPointer(rebasing: bytes[offset..<offset + frame.byteCount])
-                guard let context = CGContext(data: pixels.baseAddress, width: frame.width, height: frame.height,
-                                              bitsPerComponent: 8, bytesPerRow: frame.rowBytes,
-                                              space: colorSpace(frame.profile), bitmapInfo: format)
-                else { throw TentureError.cannotDecode(path: frame.path) }
-                context.setBlendMode(.copy)
-                context.draw(image, in: CGRect(x: 0, y: 0, width: frame.width, height: frame.height))
-                offset += frame.byteCount
-            }
-        }
-        return data
+    /// - Parameter images: One decoded image per unique path of the request.
+    package static func encode(_ request: RenderRequest, images: [DecodedImage]) throws -> Data {
+        guard images.reduce(0, { $0 + $1.pixels.count }) <= maxBytes else { throw TentureError.frameTooLarge }
+        return try Packed.join(Header(request: request, frames: images.map(\.frame)), images.map(\.pixels))
     }
 
     /// Validate a message and copy its images to graphics memory.
@@ -109,10 +138,7 @@ package enum FramePayload {
     package static func decode(_ bytes: UnsafeRawBufferPointer,
                                displays: Set<String>) throws -> (RenderRequest, [String: IOSurface]) {
         guard bytes.count <= maxBytes else { throw TentureError.frameTooLarge }
-        guard bytes.count > prefix else { throw TentureError.invalidFrame("too short") }
-        let length = Int(UInt32(littleEndian: bytes.loadUnaligned(as: UInt32.self)))
-        guard length <= bytes.count - prefix else { throw TentureError.invalidFrame("truncated header") }
-        let header = try JSONDecoder().decode(Header.self, from: Data(bytes[prefix..<prefix + length]))
+        let (header, pixels) = try Packed.split(bytes, as: Header.self)
         let request = header.request
         _ = try validDuration(request.seconds)
         guard !displays.isEmpty, Set(request.paths.keys) == displays
@@ -121,7 +147,7 @@ package enum FramePayload {
               Set(header.frames.map(\.path)) == Set(request.paths.values)
         else { throw TentureError.invalidFrame("images do not match the request") }
 
-        var offset = prefix + length
+        var offset = pixels.lowerBound
         var surfaces = [String: IOSurface]()
         for frame in header.frames {
             guard (1...32768).contains(frame.width), (1...32768).contains(frame.height),
@@ -147,7 +173,7 @@ package enum FramePayload {
             let destination = row * surface.bytesPerRow
             target[destination..<destination + frame.rowBytes].copyBytes(from: pixels[source..<source + frame.rowBytes])
         }
-        if let properties = colorSpace(frame.profile).copyPropertyList() {
+        if let properties = frame.colorSpace.copyPropertyList() {
             IOSurfaceSetValue(surface, kIOSurfaceColorSpace, properties)
         }
         return surface

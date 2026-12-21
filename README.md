@@ -22,6 +22,8 @@ Requires macOS 14 or later and a Swift 6.2 toolchain. The Xcode Command Line Too
 swift build -c release
 ```
 
+To update, run `tenture stop` before this command and `tenture start` after it: the running process and the command must come from the same build.
+
 The executable is `.build/release/tenture`. To call it from anywhere, put a small script named `tenture` in a folder of your `PATH`:
 
 ```sh
@@ -76,7 +78,7 @@ If you call `tenture` several times during a transition, only the last call runs
 | Return, or a click | Apply |
 | Esc, or a click elsewhere | Close |
 
-Thumbnails are created the first time they are displayed, then kept in `~/Library/Caches/Tenture`. You can delete this folder at any time.
+Thumbnails are created the first time they are displayed, then kept in `~/Library/Caches/Tenture`. The next random wallpaper waits there too, already decoded. You can delete this folder at any time.
 
 ## Settings
 
@@ -146,7 +148,7 @@ In resident mode, the process starts by itself at the first change. To have it r
 
 | Path | Content |
 |---|---|
-| `Sources/TentureCore` | Commands, settings, history, locks, login agent, image decoding, picker logic, message format. No UI |
+| `Sources/TentureCore` | Commands, settings, history, locks, login agent, image decoding and preparation, picker logic, message format. No UI |
 | `Sources/tenture` | AppKit side: windows and transitions, the picker, the two modes, the command-line entry point |
 | `Tests` | Unit tests of `TentureCore`, and a script for the resident mode |
 
@@ -159,6 +161,8 @@ sh Tests/ResidentTests.sh       # animates the desktop, needs a release build an
 The script ends in native mode with your settings restored. Run `tenture mode resident` to go back to the resident.
 
 How the resident works: the command decodes the image, sends the pixels through a local message port, then exits. The process keeps a single copy in graphics memory, shared by all screens. This keeps the image decoder's caches out of it.
+
+Decoding takes most of the time of a change. While a random wallpaper is animated, the command draws the next one and saves its pixels in `~/Library/Caches/Tenture/next-wallpaper`, usually 20 to 50 MB. The next `tenture random` then starts in about 30 ms instead of 170 (medians on an M3 Pro). Other changes decode their image when you ask for it.
 
 Its logs are in the system log:
 

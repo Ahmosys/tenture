@@ -10,13 +10,17 @@ extension NSScreen {
     }
 }
 
-/// Return the pixel size needed to fill the largest screen.
-func pixelSize(_ screens: [NSScreen]) -> CGSize {
-    screens.reduce(CGSize.zero) { size, screen in
+extension Display {
+    /// Describe a screen.
+    init(_ screen: NSScreen) {
         let frame = screen.frame.size, scale = screen.backingScaleFactor
-        return CGSize(width: max(size.width, frame.width * scale), height: max(size.height, frame.height * scale))
+        self.init(id: screen.displayID, name: screen.localizedName,
+                  size: CGSize(width: frame.width * scale, height: frame.height * scale))
     }
 }
+
+/// Return the pixel size needed to fill the largest screen.
+func pixelSize(_ screens: [NSScreen]) -> CGSize { pixelSize(screens.map(Display.init)) }
 
 /// Change layers at once, without the implicit Core Animation effects.
 func withoutActions(_ body: () -> Void) {

@@ -26,6 +26,18 @@ struct HistoryTests {
         #expect(drawn == nil)
     }
 
+    @Test func `a prepared image is drawn while it is valid`() {
+        let files = (0..<50).map { URL(fileURLWithPath: "/\($0)") }
+        var history = History()
+        let prepared = history.draw(files, collection: nil, current: [:], preferring: "/7")
+        #expect(prepared?.path == "/7")
+        // Already drawn in this cycle, on screen, or gone from the library.
+        for (current, path) in [([:], "/7"), (["screen": "/8"], "/8"), ([:], "/missing")] as [(Snapshot, String)] {
+            let drawn = history.draw(files, collection: nil, current: current, preferring: path)
+            #expect(drawn != nil && drawn?.path != path)
+        }
+    }
+
     @Test func `back skips missing files`() {
         var history = History()
         let original = ["left": "/bin/sh", "right": "/bin/ls"]

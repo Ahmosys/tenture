@@ -15,7 +15,7 @@ struct FrameTests {
         context.setFillColor(CGColor(colorSpace: space, components: [1, 0, 0, 1])!)
         context.fill(CGRect(x: 0, y: 0, width: 3, height: 2))
         let image = try #require(context.makeImage())
-        return try FramePayload.encode(request, images: ["/a": image])
+        return try FramePayload.encode(request, images: [DecodedImage(image, path: "/a")])
     }
 
     private func decode(_ data: Data, displays: Set<String>) throws -> (RenderRequest, [String: IOSurface]) {

@@ -31,10 +31,8 @@ package struct Thumbnails: Sendable {
 
     /// Cache location of an image. It changes with the file, so an edited image gets a new thumbnail.
     func cacheFile(for file: URL) -> URL? {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
-              let modified = attributes[.modificationDate] as? Date, let bytes = attributes[.size] as? Int
-        else { return nil }
-        let key = "\(file.path)|\(modified.timeIntervalSince1970)|\(bytes)|\(size.width)x\(size.height)"
+        guard let version = FileVersion(of: file.path) else { return nil }
+        let key = "\(file.path)|\(version.modified)|\(version.bytes)|\(size.width)x\(size.height)"
         let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         return directory.appendingPathComponent(name + ".jpg")
     }

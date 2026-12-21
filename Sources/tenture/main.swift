@@ -16,6 +16,8 @@ nonisolated enum Files {
     static let loginItem = LoginItem(directory: home.appendingPathComponent("Library/LaunchAgents"))
     /// Thumbnails of the picker. macOS or the user can delete them.
     static let thumbnails = home.appendingPathComponent("Library/Caches/Tenture/thumbnails")
+    /// Next random wallpaper, already decoded. macOS or the user can delete it.
+    static let prepared = home.appendingPathComponent("Library/Caches/Tenture/next-wallpaper")
 }
 
 /// Write a history to disk atomically, creating its folder when needed.
@@ -64,22 +66,31 @@ func connectedScreens() throws -> [NSScreen] {
     return screens
 }
 
-/// Return the wallpaper shown on each screen.
+/// Return the wallpaper macOS itself shows on a screen.
+func nativeWallpaper(of screen: NSScreen) -> String? { NSWorkspace.shared.desktopImageURL(for: screen)?.path }
+
+/// Return the connected displays and their wallpapers.
 ///
-/// Screens the resident does not draw on fall back to the native macOS wallpaper.
-func currentWallpapers(_ resident: ResidentClient?, screens: [NSScreen]) throws -> Snapshot {
-    var current = try resident?.snapshot() ?? Snapshot()
-    for screen in screens where current[screen.displayID] == nil {
-        current[screen.displayID] = NSWorkspace.shared.desktopImageURL(for: screen)?.path
+/// The resident already knows them. Asking it avoids connecting this process to the window server, which
+/// takes longer than all the rest of a prepared change.
+func desktopState(_ resident: ResidentClient?) throws -> DesktopState {
+    if let resident {
+        let state = try resident.state()
+        guard !state.displays.isEmpty else { throw TentureError.noDisplay }
+        return state
     }
-    return current
+    connectApp()
+    let screens = try connectedScreens()
+    var state = DesktopState(displays: screens.map(Display.init))
+    for screen in screens { state.paths[screen.displayID] = nativeWallpaper(of: screen) }
+    return state
 }
 
 /// Let the user choose an image of the library. Returns `nil` when they cancel, or when a picker is already open.
 func pickFile(_ settings: Settings) throws -> URL? {
     let wallpapers = settings.images().map { Wallpaper($0, in: settings.root) }
     guard !wallpapers.isEmpty else { throw TentureError.noImages(directory: settings.root.path) }
-    let current = try currentWallpapers(ResidentClient(), screens: connectedScreens())
+    let current = try desktopState(ResidentClient()).paths
     return try ChangeQueue.withPickerLock(in: Files.storage) { try pickWallpaper(wallpapers, current: current) } ?? nil
 }
 
@@ -101,26 +112,35 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     }
     let resident = ResidentClient()
     let historyFile = resident == nil ? Files.nativeHistory : Files.residentHistory
-    let screens = try connectedScreens()
-    let current = try currentWallpapers(resident, screens: screens)
+    let desktop = try desktopState(resident)
+    let current = desktop.paths, size = pixelSize(desktop.displays)
     var history = try load(historyFile, fallback: History())
 
-    /// Show the same file on every connected screen.
-    func onEveryScreen(_ file: URL) -> Snapshot {
-        Dictionary(screens.map { ($0.displayID, file.path) }) { first, _ in first }
+    /// Show the same file on every connected display.
+    func onEveryDisplay(_ file: URL) -> Snapshot {
+        Dictionary(desktop.displays.map { ($0.id, file.path) }) { first, _ in first }
     }
     let destinations: Snapshot
+    var prepared: PreparedImage?
+    var prepareNext: (@Sendable () -> Void)?
     switch selection {
     case .previous:
-        guard let last = history.back(from: current, displays: screens.map(\.displayID))
+        guard let last = history.back(from: current, displays: desktop.displays.map(\.id))
         else { throw TentureError.noEarlierWallpaper }
         destinations = last
     case .random(let collection):
-        guard let file = history.draw(settings.images(collection: collection), collection: collection, current: current)
+        let files = settings.images(collection: collection)
+        prepared = PreparedImage(from: Files.prepared, collection: collection, filling: size)
+        guard let file = history.draw(files, collection: collection, current: current, preferring: prepared?.image.path)
         else { throw TentureError.noDifferentWallpaper }
-        destinations = onEveryScreen(file)
+        destinations = onEveryDisplay(file)
+        // Drawn on a copy: the real draw happens at the next change, which can still refuse this image.
+        var upcoming = history
+        if let next = upcoming.draw(files, collection: collection, current: destinations)?.path {
+            prepareNext = { try? PreparedImage.save(next, collection: collection, filling: size, to: Files.prepared) }
+        }
     case .set(let file):
-        destinations = onEveryScreen(file)
+        destinations = onEveryDisplay(file)
     case .pick:
         preconditionFailure("pick is resolved to a file before the change")
     }
@@ -129,17 +149,26 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     let request = RenderRequest(paths: destinations, effect: effect, seconds: seconds)
     if options.dryRun {
         for path in Set(destinations.values) {
-            _ = try decodeImage(path, filling: pixelSize(screens))
+            _ = try decodeImage(path, filling: size)
             print("\(effect.rawValue) · \(seconds)s · \(path)")
         }
         return
     }
     if let resident {
-        try resident.render(request, filling: pixelSize(screens))
+        let images = try Set(destinations.values).map { path in
+            if let image = prepared?.image, image.path == path { return image }
+            return try DecodedImage(path, filling: size)
+        }
+        // The animation leaves this process idle for long enough to decode the next image.
+        let preparation = DispatchGroup()
+        if let prepareNext { DispatchQueue.global(qos: .userInitiated).async(group: preparation, execute: prepareNext) }
+        try resident.render(request, images: images)
         try save(history, to: historyFile)
-        print("Completed \(effect.rawValue) on \(screens.count) display(s) in resident mode")
+        print("Completed \(effect.rawValue) on \(desktop.displays.count) display(s) in resident mode")
+        preparation.wait()
         return
     }
+    let screens = try connectedScreens()
     // Exits the process, which also releases the change lock.
     runApp(timeout: .seconds(20)) {
         try await changeNatively(request, from: current, screens: screens) { try save(history, to: historyFile) }
@@ -189,10 +218,8 @@ func run(_ command: Command) throws {
             print(Set(item.values).sorted().joined(separator: " | "))
         }
     case .current:
-        connectApp()
-        let screens = try connectedScreens()
-        let current = try currentWallpapers(ResidentClient(), screens: screens)
-        for screen in screens { print("\(screen.localizedName): \(current[screen.displayID] ?? "unknown")") }
+        let desktop = try desktopState(ResidentClient())
+        for display in desktop.displays { print("\(display.name): \(desktop.paths[display.id] ?? "unknown")") }
     case .serve:
         connectApp()
         try serve()
@@ -208,9 +235,9 @@ func run(_ command: Command) throws {
         let seconds = try validDuration(settings.duration)
         runApp { try await preview(settings, seconds: seconds) }
     case .change(var selection, let options):
-        connectApp()
         let settings = try load(Files.config, fallback: Settings())
         if selection == .pick {
+            connectApp()
             guard let file = try pickFile(settings) else { return }
             selection = .set(file)
         }

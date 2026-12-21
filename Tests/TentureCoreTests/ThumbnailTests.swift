@@ -4,17 +4,17 @@ import ImageIO
 import Testing
 @testable import TentureCore
 
-struct ThumbnailTests {
-    /// Write a plain 80x40 PNG.
-    private func writeImage(to file: URL) throws {
-        let context = try #require(CGContext(
-            data: nil, width: 80, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        let output = try #require(CGImageDestinationCreateWithURL(file as CFURL, "public.png" as CFString, 1, nil))
-        CGImageDestinationAddImage(output, try #require(context.makeImage()), nil)
-        #expect(CGImageDestinationFinalize(output))
-    }
+/// Write a plain 80x40 PNG.
+func writeImage(to file: URL) throws {
+    let context = try #require(CGContext(
+        data: nil, width: 80, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let output = try #require(CGImageDestinationCreateWithURL(file as CFURL, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(output, try #require(context.makeImage()), nil)
+    #expect(CGImageDestinationFinalize(output))
+}
 
+struct ThumbnailTests {
     @Test func `thumbnails are cached, repaired and renewed`() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

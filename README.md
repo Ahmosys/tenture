@@ -1,6 +1,6 @@
 # Tenture
 
-Animated wallpaper changes for macOS, from the command line.
+Animated wallpaper changes for macOS, from the command line or a keyboard-driven picker.
 
 Tenture picks an image from a folder and reveals it on every screen with a transition, in the spirit of [awww](https://codeberg.org/LGFae/awww) on Linux. *Tenture* is French for a wall hanging.
 
@@ -9,6 +9,7 @@ Tenture picks an image from a folder and reveals it on every screen with a trans
 - A history, to go back to earlier wallpapers
 - A picker with thumbnails, driven from the keyboard
 - Two modes: a background process for smooth changes, or the native macOS wallpaper
+- Optional start at login
 - No third-party dependencies
 
 ## Install
@@ -25,6 +26,8 @@ The executable is `.build/release/tenture`. To call it from anywhere, put a smal
 #!/bin/sh
 exec "/path/to/tenture/.build/release/tenture" "$@"
 ```
+
+Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture previous` and `tenture pick` to keys with the launcher or hotkey app of your choice.
 
 ## Usage
 
@@ -93,30 +96,41 @@ Comments are allowed, and the commands that change a setting keep them. Without 
 
 - `directory` is searched with its subfolders for JPEG, PNG, HEIC and WebP files.
 - `exclude` lists top-level folders to ignore. `set` can still use them.
-- `mode` is added by `tenture mode`.
-- `syncNative` is optional. Set it to `false` to leave the macOS wallpaper alone in resident mode.
-- `launchAtLogin` is optional. Set it to `true` to start the resident at login.
 
-A file must contain the four keys of the example.
+A file must contain these four keys. Three more are optional:
+
+- `mode` is `resident` or `native`. Change it with `tenture mode`, which also starts or stops the process. Without it, the resident is used only while it is running.
+- `syncNative`, `true` by default, also updates the macOS wallpaper in resident mode.
+- `launchAtLogin`, `false` by default, starts the resident at login. See [Start at login](#start-at-login).
+
+A change to this file applies to the next wallpaper change, without restarting anything.
 
 ## Modes
 
 | | `resident` | `native` |
 |---|---|---|
 | Who draws the wallpaper | Tenture, in a window below the Finder icons | macOS |
-| Background process | Yes, about 85 MB | None |
+| Background process | Yes, usually 60 to 130 MB | None |
 | Transitions | Smooth | Can stutter with large images |
 | macOS wallpaper setting | Updated 1 second after the last change | Updated during the transition |
 
-The memory figure was measured with a 4K-class and a Retina display. It depends on the size of the images.
+The memory was measured with two displays, an external one and a built-in Retina one. It depends on the images, and does not grow with the number of changes.
 
-In resident mode, the process starts by itself at the first change. After a login, the macOS wallpaper stays visible until then.
+`tenture start` and `tenture stop` are shortcuts for the two modes, and `tenture status` shows the active one.
 
-To start the resident at login instead, run `tenture login on`. This saves `launchAtLogin` in the settings and adds `~/Library/LaunchAgents/local.tenture.login.plist`. You can also edit the setting by hand: `false` applies from the next login, and `true` once you have changed the wallpaper one time. macOS can list Tenture in System Settings, under Login Items, where you can block it too. If you move the executable, run `tenture login on` again.
+### The macOS wallpaper
 
 macOS always keeps its own wallpaper below the one Tenture draws. The login screen uses it, and so do some screenshot tools when they hide the desktop icons. This is why the resident updates it too. If your Spaces have different wallpapers, each one is updated when you visit it.
 
-`tenture start` and `tenture stop` are shortcuts for the two modes, and `tenture status` shows the active one.
+After a login, you see the macOS wallpaper until the first change. It is the last one you chose, unless `syncNative` is `false`.
+
+### Start at login
+
+In resident mode, the process starts by itself at the first change. To have it ready from the login, run `tenture login on`. This saves `launchAtLogin` in the settings and adds `~/Library/LaunchAgents/local.tenture.login.plist`. Nothing starts in native mode.
+
+- If you edit the setting by hand, `false` applies from the next login, and `true` once you have changed the wallpaper one time.
+- macOS can list Tenture in System Settings, under Login Items. Blocking it there wins over the setting.
+- If you move the executable, run `tenture login on` again.
 
 ## Limits
 
@@ -128,14 +142,14 @@ macOS always keeps its own wallpaper below the one Tenture draws. The login scre
 
 | Path | Content |
 |---|---|
-| `Sources/TentureCore` | Commands, settings, history, locks, image decoding, picker logic, message format. No UI |
+| `Sources/TentureCore` | Commands, settings, history, locks, login agent, image decoding, picker logic, message format. No UI |
 | `Sources/tenture` | AppKit side: windows and transitions, the picker, the two modes, the command-line entry point |
 | `Tests` | Unit tests of `TentureCore`, and a script for the resident mode |
 
 ```sh
 swift test                      # unit tests
 tenture mode native
-sh Tests/ResidentTests.sh       # animates the desktop, needs a release build
+sh Tests/ResidentTests.sh       # animates the desktop, needs a release build and a config.json
 ```
 
 The script ends in native mode with your settings restored. Run `tenture mode resident` to go back to the resident.

@@ -146,7 +146,8 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     }
     if selection != .previous && destinations != current { history.remember(current) }
 
-    let request = RenderRequest(paths: destinations, effect: effect, seconds: seconds)
+    let request = RenderRequest(paths: destinations, effect: effect, seconds: seconds,
+                                layout: options.layout(over: settings.layout))
     if options.dryRun {
         for path in Set(destinations.values) {
             _ = try decodeImage(path, filling: size)

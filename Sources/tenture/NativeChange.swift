@@ -13,6 +13,9 @@ import TentureCore
 ///   - save: Persists the history. Called only when every screen was updated.
 func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [NSScreen],
                     save: () throws -> Void) async throws {
+    // The cover must match what macOS draws below, and macOS has no anchor.
+    var layout = request.layout
+    layout.anchor = .center
     let images = await decodeImages(Set(request.paths.values).union(current.values), filling: pixelSize(screens))
     var destinations = [String: CGImage]()
     for screen in screens {
@@ -24,7 +27,7 @@ func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [
     let stages = screens.map { Stage($0, kind: .desktop) }
     withoutActions {
         for stage in stages {
-            if let image = current[stage.screen.displayID].flatMap({ images[$0] }) { stage.show(image) }
+            if let image = current[stage.screen.displayID].flatMap({ images[$0] }) { stage.show(image, layout: layout) }
         }
     }
     stages.forEach { $0.window.orderFrontRegardless() }
@@ -34,8 +37,7 @@ func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [
     var updated = ContinuousClock.now
     /// Set the native wallpaper of one screen and collect its error, if any.
     func applyNative(_ stage: Stage) {
-        let url = URL(fileURLWithPath: request.paths[stage.screen.displayID]!)
-        do { try NSWorkspace.shared.setDesktopImageURL(url, for: stage.screen, options: [:]) }
+        do { try NSWorkspace.shared.setWallpaper(request.paths[stage.screen.displayID]!, for: stage.screen, layout: layout) }
         catch { failures.append("\(stage.screen.localizedName): \(error.localizedDescription)") }
         updated = .now
     }
@@ -44,8 +46,8 @@ func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [
     let covered = stages.filter(\.isCovered)
     let uncovered = stages.filter { !$0.isCovered }
     await withCheckedContinuation { continuation in
-        Stage.transition(stages, effect: request.effect, seconds: request.seconds,
-                         contents: { destinations[$0.screen.displayID]! }) { continuation.resume() }
+        Stage.transition(stages, effect: request.effect, seconds: request.seconds, layout: layout,
+                         image: { destinations[$0.screen.displayID]! }) { continuation.resume() }
         CATransaction.flush()
         covered.forEach(applyNative)
     }

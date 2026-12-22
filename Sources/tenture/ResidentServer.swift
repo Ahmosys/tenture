@@ -21,6 +21,10 @@ private final class Desktop {
     private var stages = [Stage]()
     /// Decoded wallpapers by path, kept to redraw them when the displays change.
     private var images = [String: IOSurface]()
+    /// Placement of the wallpapers.
+    private var layout = Layout()
+    /// Placement given to macOS with its last wallpaper, or `nil` before the first update.
+    private var nativeLayout: Layout?
     /// Pending update of the macOS wallpaper, replaced by each new change.
     private var nativeSync: Task<Void, Never>?
 
@@ -47,7 +51,7 @@ private final class Desktop {
             for stage in stages {
                 let id = stage.screen.displayID
                 if let path = paths[id] ?? shared, let image = images[path] {
-                    stage.show(image)
+                    stage.show(image, layout: layout)
                     stage.window.orderFrontRegardless()
                     restored[id] = path
                 }
@@ -78,8 +82,9 @@ private final class Desktop {
         let replaced = Array(self.images.values)
         paths = request.paths
         self.images = images
-        Stage.transition(stages, effect: request.effect, seconds: request.seconds,
-                         contents: { images[request.paths[$0.screen.displayID]!]! }) {
+        layout = request.layout
+        Stage.transition(stages, effect: request.effect, seconds: request.seconds, layout: layout,
+                         image: { images[request.paths[$0.screen.displayID]!]! }) {
             done()
             self.scheduleNativeSync()
             AutoChange.shared.schedule(after: .now)
@@ -115,17 +120,18 @@ private final class Desktop {
         }
     }
 
-    /// Set the macOS wallpaper of the screens where it differs from the one shown.
+    /// Set the macOS wallpaper of the screens where it, or its placement, differs from the one shown.
     private func syncNative() {
         do {
             // Read each time, so that editing the settings needs no restart.
             guard try load(Files.config, fallback: Settings()).syncNative ?? true else { return }
             for stage in stages {
                 guard let path = paths[stage.screen.displayID],
-                      nativeWallpaper(of: stage.screen) != path else { continue }
-                try NSWorkspace.shared.setDesktopImageURL(URL(fileURLWithPath: path), for: stage.screen, options: [:])
+                      nativeWallpaper(of: stage.screen) != path || nativeLayout != layout else { continue }
+                try NSWorkspace.shared.setWallpaper(path, for: stage.screen, layout: layout)
                 log.info("Updated the macOS wallpaper of display \(stage.screen.displayID, privacy: .public)")
             }
+            nativeLayout = layout
         } catch {
             log.error("Cannot update the macOS wallpaper: \(error.localizedDescription, privacy: .public)")
         }

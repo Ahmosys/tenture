@@ -21,12 +21,27 @@ package struct Settings: Codable {
     package var launchAtLogin: Bool?
     /// Minutes between two automatic changes of the resident. `nil` and 0 mean never.
     package var autoChange: Double?
+    /// How images are adapted to the screen. `nil` means `fill`.
+    package var scaling: Scaling?
+    /// Part of the image kept by `fill`. `nil` means `center`.
+    package var anchor: Anchor?
+    /// Color of the bars around the image with `fit`. `nil` means black.
+    package var background: HexColor?
 
     /// Create the default settings.
     package init() {}
 
     /// Wallpaper folder as a URL.
     package var root: URL { URL(fileURLWithPath: (directory as NSString).expandingTildeInPath) }
+
+    /// Placement of the wallpapers.
+    package var layout: Layout {
+        var layout = Layout()
+        if let scaling { layout.scaling = scaling }
+        if let anchor { layout.anchor = anchor }
+        if let background { layout.background = background }
+        return layout
+    }
 
     /// Return the seconds between two automatic changes, or `nil` when they are off.
     package func autoChangeInterval() throws(TentureError) -> TimeInterval? {

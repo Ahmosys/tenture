@@ -1,5 +1,6 @@
 // Desktop overlay and wipe adapted from Paul Couach's WalBridge (see LICENSE-WalBridge).
 import AppKit
+import IOSurface
 import QuartzCore
 import TentureCore
 
@@ -21,6 +22,27 @@ extension Display {
 
 /// Return the pixel size needed to fill the largest screen.
 func pixelSize(_ screens: [NSScreen]) -> CGSize { pixelSize(screens.map(Display.init)) }
+
+/// An image that a layer can draw.
+protocol LayerImage {
+    var width: Int { get }
+    var height: Int { get }
+}
+
+extension CGImage: LayerImage {}
+extension IOSurface: LayerImage {}
+
+extension NSWorkspace {
+    /// Set the wallpaper of macOS with the placement of Tenture. macOS has no anchor: it always cuts evenly.
+    func setWallpaper(_ path: String, for screen: NSScreen, layout: Layout) throws {
+        let scaling: NSImageScaling = layout.scaling == .stretch ? .scaleAxesIndependently : .scaleProportionallyUpOrDown
+        try setDesktopImageURL(URL(fileURLWithPath: path), for: screen, options: [
+            .imageScaling: NSNumber(value: scaling.rawValue),
+            .allowClipping: NSNumber(value: layout.scaling == .fill),
+            .fillColor: NSColor(cgColor: layout.background.cgColor) ?? .black,
+        ])
+    }
+}
 
 /// Change layers at once, without the implicit Core Animation effects.
 func withoutActions(_ body: () -> Void) {
@@ -85,20 +107,24 @@ final class Stage {
     }
 
     /// Add a wallpaper on top of the others and make it current.
-    ///
-    /// - Parameter contents: A `CGImage` or an `IOSurface`, as `CALayer.contents` accepts.
-    private func addLayer(_ contents: Any) -> CALayer {
+    private func addLayer(_ image: any LayerImage, _ layout: Layout) -> CALayer {
         let layer = CALayer()
         layer.frame = root.bounds
-        layer.contents = contents
-        layer.contentsGravity = .resizeAspectFill
+        layer.contents = image
+        if layout.scaling == .fit {
+            layer.contentsGravity = .resizeAspect
+            layer.backgroundColor = layout.background.cgColor
+        } else {
+            layer.contentsGravity = .resize
+            layer.contentsRect = layout.visiblePart(of: CGSize(width: image.width, height: image.height), in: root.bounds.size)
+        }
         root.addSublayer(layer)
         current = layer
         return layer
     }
 
     /// Show a wallpaper immediately, without animation.
-    func show(_ contents: Any) { _ = addLayer(contents) }
+    func show(_ image: any LayerImage, layout: Layout) { _ = addLayer(image, layout) }
 
     /// Animate every stage to its new wallpaper together.
     ///
@@ -106,10 +132,11 @@ final class Stage {
     ///   - stages: Stages to animate.
     ///   - effect: Animation to play. `.grow` starts from the pointer.
     ///   - seconds: Length of the animation.
-    ///   - contents: Returns the wallpaper of a stage.
+    ///   - layout: Placement of the wallpapers.
+    ///   - image: Returns the wallpaper of a stage.
     ///   - done: Runs once all stages have finished and their old layers are gone.
-    static func transition(_ stages: [Stage], effect: Effect, seconds: Double,
-                           contents: (Stage) -> Any, done: @escaping () -> Void) {
+    static func transition(_ stages: [Stage], effect: Effect, seconds: Double, layout: Layout,
+                           image: (Stage) -> any LayerImage, done: @escaping () -> Void) {
         let covered = stages.compactMap(\.current)
         let cursor = NSEvent.mouseLocation
         CATransaction.begin()
@@ -122,7 +149,7 @@ final class Stage {
             done()
         }
         for stage in stages {
-            stage.reveal(stage.addLayer(contents(stage)), effect: effect, seconds: seconds, cursor: cursor)
+            stage.reveal(stage.addLayer(image(stage), layout), effect: effect, seconds: seconds, cursor: cursor)
         }
         CATransaction.commit()
     }

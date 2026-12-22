@@ -11,12 +11,13 @@ private func samples(_ settings: Settings) throws -> [String] {
 /// Play one effect on the given stages and wait for it to finish.
 ///
 /// - Parameter index: Position in `Effect.allCases`, also used to choose the image.
-private func play(_ index: Int, on stages: [Stage], paths: [String], size: CGSize, seconds: Double) async throws {
+private func play(_ index: Int, on stages: [Stage], paths: [String], size: CGSize, seconds: Double,
+                  layout: Layout) async throws {
     let path = paths[index % paths.count]
     guard let image = await decodeImages([path], filling: size)[path] else { throw TentureError.cannotDecode(path: path) }
     let effect = Effect.allCases[index]
     await withCheckedContinuation { continuation in
-        Stage.transition(stages, effect: effect, seconds: seconds, contents: { _ in image }) { continuation.resume() }
+        Stage.transition(stages, effect: effect, seconds: seconds, layout: layout, image: { _ in image }) { continuation.resume() }
     }
     print("Completed \(effect.rawValue) on \(stages.count) display(s)")
 }
@@ -28,7 +29,7 @@ func demo(_ settings: Settings, screens: [NSScreen], seconds: Double) async thro
     stages.forEach { $0.window.orderFrontRegardless() }
     try await Task.sleep(for: .milliseconds(150))
     for index in Effect.allCases.indices {
-        try await play(index, on: stages, paths: paths, size: pixelSize(screens), seconds: seconds)
+        try await play(index, on: stages, paths: paths, size: pixelSize(screens), seconds: seconds, layout: settings.layout)
         try await Task.sleep(for: .seconds(1))
     }
     await Stage.fadeOut(stages, seconds: 0.45)
@@ -40,7 +41,7 @@ func preview(_ settings: Settings, seconds: Double) async throws {
     let paths = try samples(settings)
     let size = CGSize(width: 1792, height: 1008)
     let stage = Stage(screen, kind: .preview)
-    stage.show(try decodeImage(paths[paths.count - 1], filling: size))
+    stage.show(try decodeImage(paths[paths.count - 1], filling: size), layout: settings.layout)
     _ = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: stage.window,
                                                queue: .main) { _ in exit(0) }
     _ = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -55,7 +56,7 @@ func preview(_ settings: Settings, seconds: Double) async throws {
     while true {
         for (index, effect) in Effect.allCases.enumerated() {
             stage.window.title = "Tenture   /   \(effect.rawValue.capitalized)   ·   \(index + 1) of \(Effect.allCases.count)   —   Esc to close"
-            try await play(index, on: [stage], paths: paths, size: size, seconds: seconds)
+            try await play(index, on: [stage], paths: paths, size: size, seconds: seconds, layout: settings.layout)
             try await Task.sleep(for: .seconds(1))
         }
     }

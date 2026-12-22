@@ -11,12 +11,15 @@ package struct RenderRequest: Codable, Equatable, Sendable {
     package let effect: Effect
     /// Length of the animation.
     package let seconds: Double
+    /// Placement of the images on the screens.
+    package let layout: Layout
 
     /// Create a request.
-    package init(paths: Snapshot, effect: Effect, seconds: Double) {
+    package init(paths: Snapshot, effect: Effect, seconds: Double, layout: Layout = Layout()) {
         self.paths = paths
         self.effect = effect
         self.seconds = seconds
+        self.layout = layout
     }
 }
 

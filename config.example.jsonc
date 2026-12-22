@@ -31,5 +31,18 @@
 
   // Resident mode: minutes between two automatic random changes, from 1 to 1440. 0 turns them off.
   // Also set by `tenture auto`.
-  "autoChange": 0
+  "autoChange": 0,
+
+  // How an image that does not have the shape of the screen is adapted to it.
+  //   "fill":    covers the screen and cuts what goes past the edges.
+  //   "fit":     shows the whole image, with bars of the "background" color.
+  //   "stretch": covers the screen by changing the proportions of the image.
+  "scaling": "fill",
+
+  // Part of the image that "fill" keeps: "center", "top", "bottom", "left", "right", "top-left",
+  // "top-right", "bottom-left" or "bottom-right". Resident mode only: macOS always keeps the center.
+  "anchor": "center",
+
+  // Color of the bars with "fit", as "#rrggbb".
+  "background": "#000000"
 }

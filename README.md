@@ -49,6 +49,8 @@ These four commands accept:
 |---|---|
 | `--transition NAME` | `grow`, `wipe`, `slide`, `fade` or `random` |
 | `--duration SECONDS` | From 0.1 to 5 |
+| `--scaling NAME` | `fill`, `fit` or `stretch`. See [Placement](#placement) |
+| `--anchor NAME` | Part of the image to keep, such as `top` or `bottom-left` |
 | `--dry-run` | Choose and decode the image without showing it |
 
 Other commands:
@@ -110,8 +112,23 @@ A file must contain these four keys. The others are optional:
 - `syncNative`, `true` by default, also updates the macOS wallpaper in resident mode.
 - `launchAtLogin`, `false` by default, starts the resident at login. See [Start at login](#start-at-login).
 - `autoChange`, `0` by default, is the number of minutes between two automatic changes. See [Automatic changes](#automatic-changes).
+- `scaling`, `anchor` and `background` place the image on the screen. See [Placement](#placement).
 
 A change to this file applies to the next wallpaper change, without restarting anything.
+
+### Placement
+
+An image rarely has the exact shape of the screen. `scaling` chooses what to do:
+
+| `scaling` | Result |
+|---|---|
+| `fill` (default) | Covers the screen and cuts what goes past the edges |
+| `fit` | Shows the whole image, with bars of the `background` color, `#000000` by default |
+| `stretch` | Covers the screen by changing the proportions of the image |
+
+With `fill`, `anchor` is the part to keep: `center` (default), `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left` or `bottom-right`. Use `top` when heads are cut, for example.
+
+These settings apply to all images. For a single change, use the options: `tenture set portrait.jpg --anchor top`. macOS has no anchor, so native mode and the hidden macOS wallpaper always keep the center.
 
 ## Modes
 
@@ -151,7 +168,7 @@ In resident mode, `tenture auto 30` shows a new random wallpaper every 30 minute
 ## Limits
 
 - A change applies to all connected screens. You cannot pick a different image for each one.
-- Dynamic wallpapers, crop settings and separate wallpapers per Space are not restored by `previous`.
+- Dynamic wallpapers, the placement of a single change and separate wallpapers per Space are not restored by `previous`.
 - The history keeps the last 100 changes. The resident has its own, kept across restarts. If you changed the wallpaper in native mode since, the resident starts from the native history instead.
 
 ## Development

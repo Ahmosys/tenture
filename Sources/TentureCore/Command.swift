@@ -31,8 +31,20 @@ package struct ChangeOptions: Equatable {
     package var transition: Transition?
     /// Length of the transition in seconds.
     package var duration: Double?
+    /// How the image is adapted to the screen.
+    package var scaling: Scaling?
+    /// Part of the image to keep visible.
+    package var anchor: Anchor?
     /// Choose and decode the image without showing it.
     package var dryRun = false
+
+    /// Return the layout of the settings, changed by these options.
+    package func layout(over settings: Layout) -> Layout {
+        var layout = settings
+        if let scaling { layout.scaling = scaling }
+        if let anchor { layout.anchor = anchor }
+        return layout
+    }
 }
 
 /// A command line, parsed and validated.
@@ -54,6 +66,7 @@ package enum Command: Equatable {
     package static let usage = """
     tenture random [--collection NAME] | previous | pick | set PATH
             [--transition grow|wipe|slide|fade|random] [--duration 0.1...5] [--dry-run]
+            [--scaling fill|fit|stretch] [--anchor center|top|top-left|left|...]
     tenture list [--collection NAME] | current | history | demo | preview
     tenture mode [resident|native] | start | status | stop
     tenture login [on|off] | auto [MINUTES|off]
@@ -151,6 +164,12 @@ package enum Command: Equatable {
             case "--collection" where allowed: collection = value
             case "--transition": options.transition = try transition(value)
             case "--duration": options.duration = try duration(value)
+            case "--scaling":
+                guard let scaling = Scaling(rawValue: value) else { throw .usage }
+                options.scaling = scaling
+            case "--anchor":
+                guard let anchor = Anchor(rawValue: value) else { throw .usage }
+                options.anchor = anchor
             default: throw .usage
             }
         }

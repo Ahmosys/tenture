@@ -112,6 +112,10 @@ struct HistoryTests {
     // Files written before the Swift 6 migration must stay readable.
     @Test func `existing history files still decode`() throws {
         let json = Data(#"{"previous":[{"1":"/a"}],"used":{"all":["/a"]}}"#.utf8)
-        #expect(try JSONDecoder().decode(History.self, from: json).previous == [["1": "/a"]])
+        var history = try JSONDecoder().decode(History.self, from: json)
+        #expect(history.previous == [["1": "/a"]] && history.lastChanges.isEmpty)
+        let date = Date(timeIntervalSince1970: 1_000)
+        history.markChanged(["1"], at: date)
+        #expect(try JSONDecoder().decode(History.self, from: JSONEncoder().encode(history)).lastChanges == ["1": date])
     }
 }

@@ -31,4 +31,21 @@ struct PreparedImageTests {
         try Data(contentsOf: file).dropLast().write(to: file)
         #expect(load() == nil)
     }
+
+    @Test func `the images of displays without their own settings are deleted`() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let displays = ["1", "2"].map { Display(id: $0, name: "Screen", size: size) }
+        var settings = Settings()
+        settings.displays = ["1": DisplaySettings(), "2": DisplaySettings()]
+        for group in settings.groups(of: displays) {
+            try Data().write(to: PreparedImage.file(for: group, in: directory))
+        }
+        for name in ["next-wallpaper", "thumbnails"] { try Data().write(to: directory.appendingPathComponent(name)) }
+        settings.displays["1"] = nil
+        PreparedImage.removeUnused(keeping: settings.groups(of: displays), in: directory)
+        #expect(try Set(FileManager.default.contentsOfDirectory(atPath: directory.path))
+            == ["next-wallpaper", "next-wallpaper-2", "thumbnails"])
+    }
 }

@@ -10,7 +10,7 @@ Tenture picks an image from a folder and reveals it on your screens with a trans
 - **Random without repeats**: every image is shown once before any comes back
 - **History**: go back to earlier wallpapers, even after a restart
 - **Picker**: a searchable grid of thumbnails, driven from the keyboard
-- **Slideshow**: automatic changes, in random or alphabetical order, with pause and resume
+- **Slideshow**: automatic changes, in random or alphabetical order, with pause and resume, together or for each screen
 - **Several screens**: the same image everywhere, or a different one on each
 - **Placement**: fill, fit or stretch, and the part of the image to keep
 - **Light**: native Swift, no third-party dependencies, no CPU use when idle
@@ -74,7 +74,7 @@ Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture pr
 | `tenture mode [resident\|native]` | Show or change the [mode](docs/guide.md#modes) |
 | `tenture login [on\|off]` | Show or change the [start at login](docs/guide.md#start-at-login) |
 | `tenture auto [INTERVAL\|off]` | Show or change the interval of the [slideshow](docs/guide.md#slideshow), such as `30m` |
-| `tenture auto pause\|resume\|toggle` | Pause the slideshow, or continue |
+| `tenture auto pause\|resume\|toggle` | Pause the slideshow, or continue. Accepts `--display NAME` |
 
 | Look around | |
 |---|---|
@@ -102,12 +102,13 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 | `scaling` | `"fill"` | How an image is adapted to the screen |
 | `anchor` | `"center"` | Part of the image that `fill` keeps |
 | `background` | `"#000000"` | Color of the bars with `fit` |
+| `displays` | `{}` | `directory`, `autoChange` and `sorting` of [a single screen](docs/guide.md#a-slideshow-for-each-screen) |
 
 Every key is optional. An edit applies to the next change, without restarting anything.
 
 ## Limits
 
-- The slideshow and the settings apply to all screens together.
+- The transition and placement settings apply to all screens together.
 - `previous` does not restore dynamic wallpapers, separate wallpapers per Space, or the placement options of a single change.
 
 ## Documentation

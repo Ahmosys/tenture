@@ -66,4 +66,68 @@ struct SlideshowTests {
         clock.changed(at: start + 500, isChosen: false)
         #expect(clock.pause == nil && clock.delay(minute, at: start + 500) == 60)
     }
+
+    /// Displays 1 and 2 change together every minute, 3 changes alone every 10 minutes.
+    private func groups() throws -> [DisplayGroup] {
+        var settings = Settings()
+        settings.autoChange = try Interval("1m")
+        settings.displays = ["3": DisplaySettings(autoChange: try Interval("10m"))]
+        return settings.groups(of: ["1", "2", "3"].map { Display(id: $0, name: "Screen", size: .zero) })
+    }
+
+    @Test func `each group has its own count`() throws {
+        let groups = try groups()
+        var slideshow = Slideshow(lastChanges: ["3": start + 30], origin: start)
+        #expect(slideshow.next(in: groups, at: start + 20)?.delay == 40)
+        #expect(slideshow.due(in: groups, at: start + 20).isEmpty)
+        #expect(slideshow.due(in: groups, at: start + 60) == ["1", "2"])
+        #expect(slideshow.due(in: groups, at: start + 630) == ["1", "2", "3"])
+
+        // A change on one display restarts the count of its group only.
+        slideshow.changed(["1"], isChosen: false, in: groups, at: start + 50)
+        #expect(slideshow.due(in: groups, at: start + 109).isEmpty == false)
+        #expect(slideshow.due(in: groups, at: start + 100).isEmpty)
+        #expect(slideshow.next(in: groups, at: start + 629)?.delay == 0)
+        slideshow.changed(["3"], isChosen: false, in: groups, at: start + 100)
+        #expect(slideshow.next(in: groups, at: start + 60)?.delay == 50)
+        #expect(slideshow.next(in: [], at: start) == nil)
+    }
+
+    @Test func `a chosen wallpaper stays on its display only`() throws {
+        let groups = try groups()
+        var slideshow = Slideshow(origin: start)
+        slideshow.changed(["1"], isChosen: true, in: groups, at: start)
+        #expect(slideshow.pauses == ["1": .chosen])
+        #expect(slideshow.due(in: groups, at: start + 60) == ["2"])
+        // The change of the other display keeps the pause.
+        slideshow.changed(["2"], isChosen: false, in: groups, at: start + 60)
+        #expect(slideshow.pauses == ["1": .chosen])
+        slideshow.changed(["1", "2"], isChosen: false, in: groups, at: start + 70)
+        #expect(slideshow.pauses.isEmpty)
+    }
+
+    @Test func `displays are paused alone or together`() throws {
+        let groups = try groups(), all: Set = ["1", "2", "3"]
+        var slideshow = Slideshow(origin: start)
+        slideshow.perform(.pause, on: ["3"], in: groups, at: start + 60)
+        #expect(slideshow.due(in: groups, at: start + 900) == ["1", "2"])
+        slideshow.perform(.resume, on: ["3"], in: groups, at: start + 900)
+        #expect(slideshow.due(in: groups, at: start + 1_439) == all)
+
+        slideshow.perform(.pause, on: ["1"], in: groups, at: start + 900)
+        slideshow.perform(.toggle, on: all, in: groups, at: start + 900)
+        #expect(Set(slideshow.pauses.keys) == all && slideshow.next(in: groups, at: start + 900) == nil)
+        slideshow.perform(.toggle, on: all, in: groups, at: start + 900)
+        #expect(slideshow.pauses.isEmpty)
+    }
+
+    @Test func `toggle ignores the displays without an interval`() throws {
+        var settings = Settings()
+        settings.displays = ["3": DisplaySettings(autoChange: try Interval("10m"))]
+        let groups = settings.groups(of: ["1", "3"].map { Display(id: $0, name: "Screen", size: .zero) })
+        var slideshow = Slideshow(origin: start)
+        slideshow.perform(.pause, on: ["3"], in: groups, at: start)
+        slideshow.perform(.toggle, on: ["1", "3"], in: groups, at: start)
+        #expect(slideshow.pauses.isEmpty)
+    }
 }

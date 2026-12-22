@@ -3,6 +3,16 @@ import Foundation
 /// Who draws the wallpaper: macOS, or the background process of Tenture.
 package enum WallpaperMode: String, Codable, Sendable { case native, resident }
 
+/// Settings of one display. `nil` uses the general ones.
+package struct DisplaySettings: Codable, Equatable {
+    /// Folder of the wallpapers. `~` is expanded.
+    package var directory: String?
+    /// Time between two automatic changes.
+    package var autoChange: Interval?
+    /// Order of `next` and of the automatic changes.
+    package var sorting: Sorting?
+}
+
 /// User settings, stored as JSON. Comments are allowed: see `config.example.jsonc`.
 package struct Settings: Codable {
     /// Saved mode. `nil` uses the resident only while it is running.
@@ -29,6 +39,8 @@ package struct Settings: Codable {
     package var anchor: Anchor?
     /// Color of the bars around the image with `fit`. `nil` means black.
     package var background: HexColor?
+    /// Displays with their own slideshow, by ID, name or part of a name.
+    package var displays = [String: DisplaySettings]()
 
     /// Create the default settings.
     package init() {}
@@ -48,6 +60,7 @@ package struct Settings: Codable {
         scaling = try values.decodeIfPresent(Scaling.self, forKey: .scaling)
         anchor = try values.decodeIfPresent(Anchor.self, forKey: .anchor)
         background = try values.decodeIfPresent(HexColor.self, forKey: .background)
+        displays = try values.decodeIfPresent([String: DisplaySettings].self, forKey: .displays) ?? displays
     }
 
     /// Wallpaper folder as a URL.
@@ -60,6 +73,33 @@ package struct Settings: Codable {
         if let anchor { layout.anchor = anchor }
         if let background { layout.background = background }
         return layout
+    }
+
+    /// Split the connected displays into those that change together.
+    ///
+    /// Each display with its own settings is alone. The others form one group.
+    package func groups(of connected: [Display]) -> [DisplayGroup] {
+        var shared = [Display](), groups = [DisplayGroup]()
+        for display in connected {
+            guard let own = own(display) else {
+                shared.append(display)
+                continue
+            }
+            var settings = self
+            if let directory = own.directory { settings.directory = directory }
+            if let interval = own.autoChange { settings.autoChange = interval }
+            if let sorting = own.sorting { settings.sorting = sorting }
+            groups.append(DisplayGroup(displays: [display], settings: settings,
+                                       collection: settings.root == root ? nil : settings.root.path, isShared: false))
+        }
+        if !shared.isEmpty { groups.append(DisplayGroup(shared: shared, settings: self)) }
+        return groups
+    }
+
+    /// Return the own settings of a display. When several keys designate it, the most precise one wins.
+    private func own(_ display: Display) -> DisplaySettings? {
+        displays.compactMap { key, value in display.rank(of: key).map { (rank: $0, key: key, value: value) } }
+            .min { ($0.rank, -$0.key.count, $0.key) < ($1.rank, -$1.key.count, $1.key) }?.value
     }
 
     /// List the images of the library, sorted by path. Subfolders are included, symbolic links are not.

@@ -14,7 +14,9 @@ struct CommandTests {
         (["auto"], .showAutoChange),
         (["auto", "1h30m"], .setAutoChange(try! Interval("90"))),
         (["auto", "off"], .setAutoChange(.off)),
-        (["auto", "toggle"], .slideshow(.toggle)),
+        (["auto", "toggle"], .slideshow(.toggle, nil)),
+        (["auto", "pause", "--display", "dell"], .slideshow(.pause, .named("dell"))),
+        (["advance", "2", "1"], .advance(["1", "2"])),
         (["next", "--dry-run"], .change(.next, ChangeOptions(dryRun: true))),
         (["previous"], .change(.previous, ChangeOptions())),
         (["list", "--collection", "natures"], .list(collection: "natures")),
@@ -32,7 +34,7 @@ struct CommandTests {
     }
 
     @Test(arguments: [
-        ["foo"], ["mode", "foo"], ["login", "maybe"], ["login", "on", "extra"], ["next", "--collection", "a"], ["auto", "5", "extra"], ["set"], ["status", "extra"], ["previous", "--collection", "a"],
+        ["foo"], ["mode", "foo"], ["login", "maybe"], ["login", "on", "extra"], ["next", "--collection", "a"], ["auto", "5", "extra"], ["auto", "5", "--display", "dell"], ["auto", "pause", "--display"], ["auto", "pause", "extra"], ["advance"], ["set"], ["status", "extra"], ["previous", "--collection", "a"],
         ["random", "--transition"], ["next", "--display"], ["random", "--transition", "spin"], ["random", "--duration", "abc"],
     ])
     func rejects(arguments: [String]) {

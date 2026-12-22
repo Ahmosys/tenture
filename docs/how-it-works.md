@@ -30,7 +30,9 @@ sequenceDiagram
 4. **Pixels.** `random` and `next` usually find their image already decoded on disk. Other changes decode it now.
 5. **Animation.** The resident copies the pixels to graphics memory once, shared by the screens that show the image, and animates them together.
 
-With `--display`, only the pixels of that screen are sent, and only that screen is animated. The next image is always prepared for the largest screen, so that it suits a change on any of them.
+With `--display`, only the pixels of that screen are sent, and only that screen is animated.
+
+Screens change by **groups**. Each screen listed in `displays` is alone in its group, and the others form a shared one. A group has its folder, order and interval, and its own prepared image, decoded for its largest screen. Each screen has its own clock, so that it can be paused alone, but a change in the shared group restarts the count of all its screens. When a change is due, the resident runs `tenture advance` with the IDs of the screens, a command for its own use.
 
 In **native mode** there is no resident. The command covers the desktop with its own window, animates it, changes the macOS wallpaper underneath, then removes the window and exits.
 
@@ -42,9 +44,9 @@ In **native mode** there is no resident. The command covers the desktop with its
 |---|---|
 | `Command` | Parses the arguments |
 | `Settings`, `JSONText` | Read the settings, and edit one key without losing the comments |
-| `History` | Earlier wallpapers, and random draws without repeats |
-| `Slideshow` | Order, interval and pause of the automatic changes |
-| `Displays` | Description of a screen, and choice of `--display` |
+| `History` | Earlier wallpapers, dates of the last changes, and random draws without repeats |
+| `Slideshow` | Order, interval, clocks and pauses of the automatic changes |
+| `Displays` | Description of a screen, choice of `--display`, and groups of screens |
 | `Layout` | Placement of an image on a screen |
 | `Images`, `PreparedImage`, `Thumbnails` | Decode images, and keep the next one and the thumbnails on disk |
 | `Frames` | Format of the pixels sent to the resident |
@@ -58,7 +60,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `main` | Entry point: runs each command |
 | `ResidentClient`, `ResidentServer` | The two sides of the conversation |
 | `Stage` | Desktop window and transitions |
-| `AutoChange` | Slideshow timer. Runs `tenture next` |
+| `AutoChange` | Slideshow timer. Runs `tenture advance` |
 | `NativeChange` | Native mode |
 | `Picker` | Picker panel |
 | `Showcase` | `demo` and `preview` |
@@ -69,7 +71,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 |---|---|
 | `~/.config/tenture/config.json` | Settings |
 | `~/Library/Application Support/Tenture` | Histories and locks |
-| `~/Library/Caches/Tenture` | Thumbnails, and the next image (usually 20 to 50 MB). Safe to delete |
+| `~/Library/Caches/Tenture` | Thumbnails, and the next image of each group (usually 20 to 80 MB each). Safe to delete |
 | `~/Library/LaunchAgents/local.tenture.login.plist` | Agent of `tenture login on` |
 
 ## Rules to keep

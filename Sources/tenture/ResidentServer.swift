@@ -40,7 +40,7 @@ private final class Desktop {
     var state: DesktopState {
         let screens = stages.map(\.screen)
         var state = DesktopState(displays: screens.map(Display.init), cursor: screenUnderCursor(screens)?.displayID,
-                                 pause: AutoChange.shared.pause)
+                                 pauses: AutoChange.shared.pauses)
         for screen in screens { state.paths[screen.displayID] = shown[screen.displayID]?.path ?? nativeWallpaper(of: screen) }
         return state
     }
@@ -63,6 +63,8 @@ private final class Desktop {
             old.forEach { $0.window.orderOut(nil) }
         }
         scheduleNativeSync()
+        // A display that comes back can be due, and one that left must no longer be waited for.
+        AutoChange.shared.schedule()
         log.info("Rebuilt \(self.stages.count) display(s)")
     }
 
@@ -91,7 +93,7 @@ private final class Desktop {
                          image: { images[request.paths[$0.screen.displayID]!]! }) {
             done()
             self.scheduleNativeSync()
-            AutoChange.shared.changed(isChosen: request.isChosen)
+            AutoChange.shared.changed(Set(request.paths.keys), isChosen: request.isChosen)
             self.discard(replaced)
         }
         for stage in changing where !stage.window.isVisible { stage.window.orderFrontRegardless() }
@@ -168,10 +170,10 @@ private nonisolated func reply(to id: Int32, _ payload: UnsafeRawBufferPointer) 
     case .state:
         return ResidentReply(state: onMain { Desktop.shared.state })
     case .slideshow:
-        guard let action = SlideshowAction(rawValue: String(decoding: payload, as: UTF8.self))
+        guard let request = try? JSONDecoder().decode(SlideshowRequest.self, from: Data(payload))
         else { return ResidentReply(error: "Unknown action") }
         return ResidentReply(state: onMain {
-            AutoChange.shared.perform(action)
+            AutoChange.shared.perform(request.action, on: request.display)
             return Desktop.shared.state
         })
     case .stop:
@@ -204,6 +206,13 @@ private nonisolated let receive: CFMessagePortCallBack = { _, id, data, _ in
 
 /// Run the resident: open the windows, listen for messages and never return.
 func serve() throws -> Never {
+    if let history = try History.replacing(Files.residentHistory, ifOlderThan: Files.nativeHistory) {
+        try save(history, to: Files.residentHistory)
+    }
+    // Histories of older versions have no dates. The file is written at each change, so its own date replaces them.
+    let written = try? FileManager.default.attributesOfItem(atPath: Files.residentHistory.path)[.modificationDate] as? Date
+    AutoChange.shared.start(lastChanges: try load(Files.residentHistory, fallback: History()).lastChanges,
+                            origin: written ?? .now)
     Desktop.shared.rebuild()
     _ = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { _ in
@@ -221,12 +230,6 @@ func serve() throws -> Never {
     }
     guard let port = CFMessagePortCreateLocal(nil, residentPortName as CFString, receive, nil, nil)
     else { throw TentureError.residentDidNotStart }
-    if let history = try History.replacing(Files.residentHistory, ifOlderThan: Files.nativeHistory) {
-        try save(history, to: Files.residentHistory)
-    }
-    // The history is written at each change, so its date survives a restart.
-    let lastChange = try? FileManager.default.attributesOfItem(atPath: Files.residentHistory.path)[.modificationDate] as? Date
-    AutoChange.shared.start(lastChange: lastChange ?? .now)
     CFMessagePortSetDispatchQueue(port, requests)
     log.notice("Started")
     withExtendedLifetime(port) { NSApplication.shared.run() }

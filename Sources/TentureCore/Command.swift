@@ -51,6 +51,11 @@ package struct ChangeOptions: Equatable {
     }
 }
 
+extension ChangeOptions {
+    /// Use the settings for everything.
+    package static var defaults: Self { Self() }
+}
+
 /// A command line, parsed and validated.
 package enum Command: Equatable {
     case change(Selection, ChangeOptions)
@@ -62,8 +67,10 @@ package enum Command: Equatable {
     case setLogin(Bool)
     case showAutoChange
     case setAutoChange(Interval)
-    /// Pause or resume the automatic changes.
-    case slideshow(SlideshowAction)
+    /// Pause or resume the automatic changes, on one display or on all of them.
+    case slideshow(SlideshowAction, DisplayChoice?)
+    /// Started by the resident when automatic changes are due, with the IDs of the displays.
+    case advance(Set<String>)
     /// Started by launchd at login. Becomes the resident when the settings allow it.
     case autostart
 
@@ -75,7 +82,8 @@ package enum Command: Equatable {
             [--display cursor|NAME|ID]
     tenture list [--collection NAME] | current | history | demo | preview
     tenture mode [resident|native] | start | status | stop
-    tenture login [on|off] | auto [30s|10m|1h30m|off|pause|resume|toggle]
+    tenture login [on|off] | auto [30s|10m|1h30m|off]
+    tenture auto pause|resume|toggle [--display cursor|NAME|ID]
     Settings: ~/.config/tenture/config.json
     """
 
@@ -133,9 +141,19 @@ package enum Command: Equatable {
             switch rest.popFirst() {
             case nil: self = .showAutoChange
             case let value?:
-                if value != "refresh", let action = SlideshowAction(rawValue: value) { self = .slideshow(action) }
-                else { self = .setAutoChange(try Interval(value)) }
+                if value != "refresh", let action = SlideshowAction(rawValue: value) {
+                    var display: DisplayChoice?
+                    if let flag = rest.popFirst() {
+                        guard flag == "--display", let name = rest.popFirst() else { throw .usage }
+                        display = DisplayChoice(name)
+                    }
+                    self = .slideshow(action, display)
+                } else { self = .setAutoChange(try Interval(value)) }
             }
+        case "advance":
+            guard !rest.isEmpty else { throw .usage }
+            self = .advance(Set(rest))
+            return
         case "autostart": self = .autostart
         case "status": self = .showMode
         case "start": self = .setMode(.resident)

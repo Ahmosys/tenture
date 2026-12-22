@@ -12,8 +12,15 @@ nonisolated struct DesktopState: Codable {
     var paths = Snapshot()
     /// ID of the display under the pointer.
     var cursor: String?
-    /// Pause of the automatic changes, if any.
-    var pause: SlideshowClock.Pause?
+    /// Pause of the automatic changes, by display. The others are not paused.
+    var pauses = [String: SlideshowClock.Pause]()
+}
+
+/// Payload of a slideshow message.
+nonisolated struct SlideshowRequest: Codable {
+    let action: SlideshowAction
+    /// ID of the display concerned. `nil` for all of them.
+    let display: String?
 }
 
 /// Answer of the resident to any message.
@@ -65,8 +72,10 @@ struct ResidentClient {
     }
 
     /// Pause, resume or refresh the automatic changes, and return the resulting state.
-    func slideshow(_ action: SlideshowAction) throws -> DesktopState {
-        try send(.slideshow, Data(action.rawValue.utf8))
+    ///
+    /// - Parameter display: ID of the display concerned. `nil` for all of them.
+    func slideshow(_ action: SlideshowAction, on display: String? = nil) throws -> DesktopState {
+        try send(.slideshow, JSONEncoder().encode(SlideshowRequest(action: action, display: display)))
     }
 
     /// Stop the resident, if any, and wait until it is gone.

@@ -33,7 +33,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 - `tenture current` lists the names. If two screens have the same name, use the ID that the error message shows.
 - `tenture previous --display NAME` goes back on that screen only. The history of the others is kept.
 - With `pick`, `cursor` is the screen under the pointer when the picker opens.
-- The slideshow changes all screens together, so its next change gives them the same image again. A change on one screen also restarts its count.
+- `random` and `next` give the same image to all screens, except those with [their own settings](#a-slideshow-for-each-screen).
 
 ## Picker
 
@@ -68,10 +68,30 @@ The slideshow needs the resident. `tenture auto 30m` changes the wallpaper every
 
 - **Order**: `sorting` is `random`, or `ascending` and `descending` by path.
 - **Pause**: `tenture auto pause` keeps the current wallpaper until `resume`, which continues with the time that was left. `toggle` suits a keyboard shortcut. A pause ends when the resident stops.
-- **Your choice stays**: a wallpaper chosen with `set` or `pick` holds until `next`, `random`, `previous` or `tenture auto resume`.
+- **Your choice stays**: a wallpaper chosen with `set` or `pick` holds until `next`, `random`, `previous` or `tenture auto resume`. With `--display`, it holds on that screen only.
 - **Count**: it starts again at each change, including yours, and continues after a restart.
 - **Sleep**: nothing changes while the displays are asleep. A change that was due comes about 10 seconds after they wake up.
 - **Edited settings**: run `tenture auto` to apply a new interval right away.
+
+### A slideshow for each screen
+
+By default, the slideshow gives the same image to all screens. List a screen in `displays` to give it its own:
+
+```jsonc
+"displays": {
+  "dell":     { "directory": "~/Pictures/walls/nature", "autoChange": "30m" },
+  "built-in": { "autoChange": "2h", "sorting": "ascending" }
+}
+```
+
+- **Names** are those of `--display`, except `cursor`. If several match a screen, an ID wins, then a full name, then the longest part.
+- **Missing keys** use the general settings. The screens that are not listed keep changing together.
+- **`random` and `next`** use the folder of each screen. `random --collection`, `pick` and `list` use the general `directory`.
+- **Pause**: `tenture auto pause --display dell` pauses one screen. Without `--display`, `pause` and `resume` apply to all, and `toggle` pauses them all if one is still running.
+- **Interval**: `tenture auto 30m` and `tenture auto off` change the general one only. A screen with its own `autoChange` keeps it.
+- **Check**: `tenture auto` shows the slideshow of each screen, and the names that match none.
+
+Two different images use more memory than a shared one, and each listed screen keeps its next image on disk.
 
 ## Start at login
 

@@ -45,5 +45,13 @@
   "anchor": "center",
 
   // Color of the bars with "fit", as "#rrggbb".
-  "background": "#000000"
+  "background": "#000000",
+
+  // Displays with their own slideshow. A display is designated by its name, a part of it, or its ID:
+  // see `tenture current`. Keys left out use the general settings above. For example:
+  //   "displays": {
+  //     "dell":     { "directory": "~/Pictures/walls/nature", "autoChange": "30m" },
+  //     "built-in": { "autoChange": "2h", "sorting": "ascending" }
+  //   }
+  "displays": {}
 }

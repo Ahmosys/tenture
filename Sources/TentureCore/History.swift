@@ -9,6 +9,11 @@ package struct History: Codable {
     package private(set) var previous = [Snapshot]()
     /// Paths already drawn in the current cycle, by collection.
     private var used = [String: [String]]()
+    /// Date of the last change of each display. Missing from the files of older versions.
+    private var changes: [String: Date]?
+
+    /// Date of the last change of each display.
+    package var lastChanges: [String: Date] { changes ?? [:] }
 
     /// Create an empty history.
     package init() {}
@@ -33,7 +38,7 @@ package struct History: Codable {
     ///
     /// - Parameters:
     ///   - files: Candidates.
-    ///   - collection: Collection they come from. Each one has its own cycle.
+    ///   - collection: Collection or folder they come from. Each one has its own cycle.
     ///   - current: Wallpapers on screen, never drawn again right away.
     ///   - prepared: Path drawn in advance, used when it is still a valid draw.
     /// - Returns: The image, or `nil` when every candidate is already displayed.
@@ -49,6 +54,11 @@ package struct History: Codable {
         guard let next = pool.first(where: { $0.path == prepared }) ?? pool.randomElement() else { return nil }
         used[key, default: []].append(next.path)
         return next
+    }
+
+    /// Save the date of a change.
+    package mutating func markChanged(_ displays: some Sequence<String>, at date: Date) {
+        for id in displays { changes = lastChanges.merging([id: date]) { $1 } }
     }
 
     /// Add wallpapers to the history, unless they are already the latest entry.

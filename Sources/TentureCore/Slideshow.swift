@@ -110,9 +110,14 @@ package struct SlideshowClock {
     ///
     /// - Parameter isChosen: Whether the user chose this very image, which must then stay.
     package mutating func changed(at date: Date, isChosen: Bool) {
+        restart(at: date)
+        if isChosen { pause = pause ?? .chosen } else if pause == .chosen { pause = nil }
+    }
+
+    /// Start counting again without ending a pause.
+    package mutating func restart(at date: Date) {
         start = date
         elapsed = 0
-        if isChosen { pause = pause ?? .chosen } else if pause == .chosen { pause = nil }
     }
 
     /// Stop counting until `resume`.
@@ -137,8 +142,90 @@ package struct SlideshowClock {
 }
 
 /// What the CLI can ask of the automatic changes.
-package enum SlideshowAction: String, Sendable {
+package enum SlideshowAction: String, Codable, Sendable {
     /// Read the settings again.
     case refresh
     case pause, resume, toggle
+}
+
+/// Clocks of all the displays.
+///
+/// Each display has its own, so that it can be paused alone. The displays of a shared group still change
+/// together: any change among them restarts the count of the whole group.
+package struct Slideshow {
+    private var clocks: [String: SlideshowClock]
+    /// Start of the count for a display that never changed.
+    private let origin: Date
+
+    /// Start counting from the last changes.
+    ///
+    /// - Parameters:
+    ///   - lastChanges: Date of the last change of each display.
+    ///   - origin: Date used for the other displays.
+    package init(lastChanges: [String: Date] = [:], origin: Date) {
+        clocks = lastChanges.mapValues(SlideshowClock.init(lastChange:))
+        self.origin = origin
+    }
+
+    /// Displays that are paused.
+    package var pauses: [String: SlideshowClock.Pause] { clocks.compactMapValues(\.pause) }
+
+    /// Clock of a display, created when needed.
+    private subscript(id: String) -> SlideshowClock {
+        get { clocks[id] ?? SlideshowClock(lastChange: origin) }
+        set { clocks[id] = newValue }
+    }
+
+    /// Start counting again after a wallpaper change.
+    ///
+    /// - Parameters:
+    ///   - ids: Displays that changed.
+    ///   - isChosen: Whether the user chose this very image, which must then stay.
+    ///   - groups: Groups of the connected displays.
+    package mutating func changed(_ ids: Set<String>, isChosen: Bool, in groups: [DisplayGroup], at date: Date) {
+        for group in groups where group.isShared && !group.ids.isDisjoint(with: ids) {
+            for id in group.ids { self[id].restart(at: date) }
+        }
+        for id in ids { self[id].changed(at: date, isChosen: isChosen) }
+    }
+
+    /// Pause or resume displays.
+    ///
+    /// `toggle` pauses them all while one of them is still changing by itself.
+    package mutating func perform(_ action: SlideshowAction, on ids: Set<String>, in groups: [DisplayGroup], at date: Date) {
+        let pauses: Bool
+        switch action {
+        case .refresh: return
+        case .pause: pauses = true
+        case .resume: pauses = false
+        case .toggle:
+            let active = groups.filter { $0.settings.autoChange ?? .off != .off }.reduce(into: Set()) { $0.formUnion($1.ids) }
+            let concerned = active.isDisjoint(with: ids) ? ids : active.intersection(ids)
+            pauses = concerned.contains { self[$0].pause == nil }
+        }
+        for id in ids {
+            if pauses { self[id].pause(at: date) } else { self[id].resume(at: date) }
+        }
+    }
+
+    /// Return the seconds left before a group changes, or `nil` when all its displays are paused or it has no interval.
+    ///
+    /// A display that joins the group, because it was connected or resumed, waits for the others.
+    private func delay(_ group: DisplayGroup, at date: Date) -> TimeInterval? {
+        guard let interval = group.settings.autoChange else { return nil }
+        return group.ids.compactMap { self[$0].delay(interval, at: date) }.max()
+    }
+
+    /// Return the time before the next change and the interval it follows, or `nil` when there is none to wait for.
+    package func next(in groups: [DisplayGroup], at date: Date) -> (delay: TimeInterval, interval: Interval)? {
+        groups.compactMap { group in
+            delay(group, at: date).map { (delay: $0, interval: group.settings.autoChange ?? .off) }
+        }.min { $0.delay < $1.delay }
+    }
+
+    /// Return the displays to change now. Those due within a second come along, in a single change.
+    package func due(in groups: [DisplayGroup], at date: Date) -> Set<String> {
+        groups.filter { delay($0, at: date).map { $0 <= 1 } ?? false }
+            .reduce(into: Set()) { due, group in due.formUnion(group.ids.filter { self[$0].pause == nil }) }
+    }
 }

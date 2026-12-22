@@ -44,6 +44,12 @@ struct SettingsTests {
             try Data(json.utf8).write(to: file)
             let settings = try load(file, fallback: Settings())
             #expect(settings.autoChange?.seconds == 1800 && settings.sorting == .ascending)
+            // The interval of a display is not the general one.
+            try Data(#"{"displays":{"dell":{"autoChange":"5m"}},"autoChange":"1h"}"#.utf8).write(to: file)
+            try Settings.save(autoChange: .off, to: file)
+            let saved = try load(file, fallback: Settings())
+            let dell = DisplaySettings(autoChange: try Interval("5m"))
+            #expect(saved.autoChange == .off && saved.displays == ["dell": dell])
         }
     }
 
@@ -97,7 +103,7 @@ struct SettingsTests {
         #expect(settings.directory == defaults.directory && settings.exclude == defaults.exclude)
         #expect(settings.transition == defaults.transition && settings.duration == defaults.duration)
         #expect(settings.syncNative == true && settings.launchAtLogin == false && settings.mode == nil)
-        #expect(settings.autoChange == .off && settings.sorting == .random && settings.layout == defaults.layout)
+        #expect(settings.autoChange == .off && settings.sorting == .random && settings.layout == defaults.layout && settings.displays.isEmpty)
 
         try withDirectory { directory in
             let file = directory.appendingPathComponent("config.json")

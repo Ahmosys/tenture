@@ -22,6 +22,25 @@ struct DisplayTests {
         }
     }
 
+    @Test func `a display with its own settings is alone, the others stay together`() throws {
+        var settings = Settings()
+        settings.directory = "/walls"
+        settings.autoChange = try Interval("1h")
+        #expect(settings.groups(of: displays).map(\.ids) == [["1", "2", "7", "9"]])
+
+        // An ID wins over the parts of a name, and the longest part over the others.
+        settings.displays = [
+            "dell": DisplaySettings(directory: "/dell"), "2": DisplaySettings(autoChange: try Interval("5m")),
+            "dell s": DisplaySettings(directory: "/other", sorting: .ascending), "sony": DisplaySettings(),
+        ]
+        let groups = settings.groups(of: displays)
+        #expect(groups.map(\.ids) == [["2"], ["7"], ["1", "9"]] && groups.map(\.isShared) == [false, false, true])
+        #expect(groups.map(\.settings.directory) == ["/walls", "/other", "/walls"])
+        #expect(groups.map(\.collection) == [nil, "/other", nil])
+        #expect(groups.map(\.settings.autoChange?.description) == ["5m", "1h", "1h"])
+        #expect(groups.map(\.settings.sorting) == [nil, .ascending, nil])
+    }
+
     @Test func `the empty text matches no single display`() {
         #expect(throws: TentureError.self) { try DisplayChoice("").display(in: displays, cursor: nil) }
     }

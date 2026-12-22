@@ -16,8 +16,8 @@ nonisolated enum Files {
     static let loginItem = LoginItem(directory: home.appendingPathComponent("Library/LaunchAgents"))
     /// Thumbnails of the picker. macOS or the user can delete them.
     static let thumbnails = home.appendingPathComponent("Library/Caches/Tenture/thumbnails")
-    /// Next random wallpaper, already decoded. macOS or the user can delete it.
-    static let prepared = home.appendingPathComponent("Library/Caches/Tenture/next-wallpaper")
+    /// Folder of the next wallpapers, already decoded. macOS or the user can delete them.
+    static let caches = home.appendingPathComponent("Library/Caches/Tenture")
 }
 
 /// Write a history to disk atomically, creating its folder when needed.
@@ -108,7 +108,8 @@ func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws ->
 ///   - selection: What to show. `.pick` must already be resolved to a file.
 ///   - options: Command-line values, which win over the settings.
 ///   - settings: Settings loaded from `Files.config`.
-func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings) throws {
+///   - ids: Displays to change when `options` names none. `nil` changes them all.
+func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings, only ids: Set<String>? = nil) throws {
     let seconds = try validDuration(options.duration ?? settings.duration)
     let effect = (options.transition ?? settings.transition).resolved()
 
@@ -120,19 +121,52 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     let historyFile = resident == nil ? Files.nativeHistory : Files.residentHistory
     let desktop = try desktopState(resident)
     let target = try options.display?.display(in: desktop.displays, cursor: desktop.cursor)
-    let targets = target.map { [$0] } ?? desktop.displays
-    let current = desktop.paths, shown = targets.compactMap { current[$0.id] }
-    // A prepared image suits any display. The others are decoded for those that show them.
-    let preparedSize = pixelSize(desktop.displays), size = pixelSize(targets)
+    let targets = target.map { [$0] } ?? desktop.displays.filter { ids?.contains($0.id) ?? true }
+    guard !targets.isEmpty else { throw TentureError.noDisplay }
+    let current = desktop.paths, groups = settings.groups(of: desktop.displays)
     var history = try load(historyFile, fallback: History())
 
-    /// Show the same file on every display to change.
-    func onTargets(_ file: URL) -> Snapshot {
-        Dictionary(targets.map { ($0.id, file.path) }) { first, _ in first }
+    var destinations = Snapshot()
+    /// Images decoded in advance, by path, with the displays they are large enough for.
+    var prepared = [String: (image: DecodedImage, displays: Set<String>)]()
+    /// Work that decodes the images of the next change.
+    var preparations = [@Sendable () -> Void]()
+
+    /// Choose the next image of a group, and the one to prepare for its following change.
+    ///
+    /// - Parameters:
+    ///   - collection: Collection given by the user. `nil` uses the folder of the group.
+    ///   - sorting: Order in which the images are drawn.
+    /// - Returns: `false` when the group has no other image to show.
+    func advance(_ group: DisplayGroup, collection: String?, sorting: Sorting) -> Bool {
+        let targets = targets.filter { group.ids.contains($0.id) }
+        let files = group.settings.images(collection: collection), size = pixelSize(group.displays)
+        // No folder has such a name, so a random draw never takes a sorted image for its own.
+        let source = sorting == .random ? collection ?? group.collection : "/" + sorting.rawValue
+        let cache = PreparedImage.file(for: group, in: Files.caches)
+        let ready = PreparedImage(from: cache, collection: source, filling: size)?.image
+        let displayed = current.merging(destinations) { $1 }
+
+        let file: URL?, next: String?
+        if sorting == .random {
+            file = history.draw(files, collection: source, current: displayed, preferring: ready?.path)
+            // Drawn on a copy: the real draw happens at the next change, which can still refuse this image.
+            var upcoming = history
+            next = file.flatMap { file in
+                let after = displayed.merging(targets.map { ($0.id, file.path) }) { $1 }
+                return upcoming.draw(files, collection: source, current: after)?.path
+            }
+        } else {
+            file = sorting.file(after: targets.first.flatMap { current[$0.id] }, in: files)
+            next = sorting.file(after: file?.path, in: files)?.path
+        }
+        guard let file, targets.contains(where: { current[$0.id] != file.path }) else { return false }
+        for target in targets { destinations[target.id] = file.path }
+        if let ready, ready.path == file.path { prepared[file.path] = (ready, group.ids) }
+        if let next { preparations.append { try? PreparedImage.save(next, collection: source, filling: size, to: cache) } }
+        return true
     }
-    let destinations: Snapshot
-    var prepared: PreparedImage?
-    var prepareNext: (@Sendable () -> Void)?
+
     switch selection {
     case .previous:
         if let target {
@@ -144,65 +178,60 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
             // Displays that already show their earlier wallpaper have nothing to animate.
             destinations = last.filter { current[$0.key] != $0.value }
         }
-    case .next where settings.sorting ?? .random != .random:
-        let sorting = settings.sorting!, files = settings.images()
-        // No folder has such a name, so a random draw never takes this image for its own.
-        let order = "/" + sorting.rawValue
-        guard let file = sorting.file(after: targets.first.flatMap { current[$0.id] }, in: files), Set(shown) != [file.path]
-        else { throw TentureError.noDifferentWallpaper }
-        prepared = PreparedImage(from: Files.prepared, collection: order, filling: preparedSize)
-        destinations = onTargets(file)
-        if let next = sorting.file(after: file.path, in: files)?.path {
-            prepareNext = { try? PreparedImage.save(next, collection: order, filling: preparedSize, to: Files.prepared) }
+    case .random(let collection?):
+        // A folder of the library, for all the displays together.
+        let group = DisplayGroup(shared: desktop.displays, settings: settings)
+        guard advance(group, collection: collection, sorting: .random) else { throw TentureError.noDifferentWallpaper }
+    case .random(nil), .next:
+        // A group without another image keeps its own, and the others still change.
+        for group in groups where targets.contains(where: { group.ids.contains($0.id) }) {
+            _ = advance(group, collection: nil, sorting: selection == .next ? group.settings.sorting ?? .random : .random)
         }
-    case .random, .next:
-        let collection: String? = if case .random(let name) = selection { name } else { nil }
-        let files = settings.images(collection: collection)
-        prepared = PreparedImage(from: Files.prepared, collection: collection, filling: preparedSize)
-        guard let file = history.draw(files, collection: collection, current: current, preferring: prepared?.image.path)
-        else { throw TentureError.noDifferentWallpaper }
-        destinations = onTargets(file)
-        // Drawn on a copy: the real draw happens at the next change, which can still refuse this image.
-        var upcoming = history
-        let after = current.merging(destinations) { $1 }
-        if let next = upcoming.draw(files, collection: collection, current: after)?.path {
-            prepareNext = { try? PreparedImage.save(next, collection: collection, filling: preparedSize, to: Files.prepared) }
-        }
+        guard !destinations.isEmpty else { throw TentureError.noDifferentWallpaper }
     case .set(let file):
-        destinations = onTargets(file)
+        for target in targets { destinations[target.id] = file.path }
     case .pick:
         preconditionFailure("pick is resolved to a file before the change")
     }
     if selection != .previous && current.merging(destinations, uniquingKeysWith: { $1 }) != current { history.remember(current) }
+
+    /// Return the displays that will show an image.
+    func displays(showing path: String) -> [Display] { targets.filter { destinations[$0.id] == path } }
 
     let isChosen = if case .set = selection { true } else { false }
     let request = RenderRequest(paths: destinations, effect: effect, seconds: seconds,
                                 layout: options.layout(over: settings.layout), isChosen: isChosen)
     if options.dryRun {
         for path in Set(destinations.values) {
-            _ = try decodeImage(path, filling: size)
+            _ = try decodeImage(path, filling: pixelSize(displays(showing: path)))
             print("\(effect.rawValue) · \(seconds)s · \(path)")
         }
         return
     }
     if let resident {
         let images = try Set(destinations.values).map { path in
-            if let image = prepared?.image, image.path == path { return image }
-            return try DecodedImage(path, filling: size)
+            let displays = displays(showing: path)
+            if let ready = prepared[path], ready.displays.isSuperset(of: displays.map(\.id)) { return ready.image }
+            return try DecodedImage(path, filling: pixelSize(displays))
         }
-        // The animation leaves this process idle for long enough to decode the next image.
+        // The animation leaves this process idle for long enough to decode the next images.
         let preparation = DispatchGroup()
-        if let prepareNext { DispatchQueue.global(qos: .userInitiated).async(group: preparation, execute: prepareNext) }
+        for work in preparations { DispatchQueue.global(qos: .userInitiated).async(group: preparation, execute: work) }
         try resident.render(request, images: images)
+        history.markChanged(destinations.keys, at: .now)
         try save(history, to: historyFile)
         print("Completed \(effect.rawValue) on \(destinations.count) display(s) in resident mode")
         preparation.wait()
+        PreparedImage.removeUnused(keeping: groups, in: Files.caches)
         return
     }
     let screens = try connectedScreens().filter { destinations[$0.displayID] != nil }
     // Exits the process, which also releases the change lock.
     runApp(timeout: .seconds(20)) {
-        try await changeNatively(request, from: current, screens: screens) { try save(history, to: historyFile) }
+        try await changeNatively(request, from: current, screens: screens) {
+            history.markChanged(destinations.keys, at: .now)
+            try save(history, to: historyFile)
+        }
         print("Completed \(effect.rawValue) on \(screens.count) display(s)")
     }
 }
@@ -225,13 +254,35 @@ func usableLoginItem(_ settings: Settings) throws -> LoginItem? {
 /// - Parameter state: State of the resident, or `nil` when it is not running.
 func showAutoChange(_ state: DesktopState?) throws {
     let settings = try load(Files.config, fallback: Settings())
-    guard let interval = settings.autoChange, interval != .off else { return print("Automatic changes: off") }
-    print("Automatic changes: every \(interval), \((settings.sorting ?? .random).rawValue)")
-    switch state?.pause {
-    case _ where state == nil: print("Waiting for the resident: run `tenture start`")
-    case .requested: print("Paused")
-    case .chosen: print("Paused on the wallpaper you chose, until the next change")
-    case nil: break
+    let displays = try (state ?? desktopState(nil)).displays, pauses = state?.pauses ?? [:]
+
+    /// Describe the slideshow of a display, or of several that share it.
+    func description(_ settings: Settings, _ pause: SlideshowClock.Pause?) -> String {
+        guard let interval = settings.autoChange, interval != .off else { return "off" }
+        let suffix = switch pause {
+        case .requested: ", paused"
+        case .chosen: ", paused on the wallpaper you chose, until the next change"
+        case nil: ""
+        }
+        return "every \(interval), \((settings.sorting ?? .random).rawValue)\(suffix)"
+    }
+
+    let groups = settings.groups(of: displays)
+    if groups.allSatisfy(\.isShared), Set(displays.map { pauses[$0.id] }).count <= 1 {
+        print("Automatic changes: \(description(settings, displays.first.flatMap { pauses[$0.id] }))")
+    } else {
+        print("Automatic changes:")
+        for display in displays {
+            guard let group = groups.first(where: { $0.ids.contains(display.id) }) else { continue }
+            print("  \(display.name): \(description(group.settings, pauses[display.id]))")
+        }
+    }
+    // Also shows a misspelled name.
+    for name in settings.displays.keys.sorted() where !displays.contains(where: { $0.rank(of: name) != nil }) {
+        print("  \(name): not connected")
+    }
+    if state == nil, groups.contains(where: { $0.settings.autoChange ?? .off != .off }) {
+        print("Waiting for the resident: run `tenture start`")
     }
 }
 
@@ -265,9 +316,19 @@ func run(_ command: Command) throws {
     case .setAutoChange(let interval):
         try Settings.save(autoChange: interval, to: Files.config)
         try run(.showAutoChange)
-    case .slideshow(let action):
+    case .slideshow(let action, let choice):
         guard let resident = ResidentClient() else { throw TentureError.residentNeeded }
-        try showAutoChange(resident.slideshow(action))
+        let display = try choice.map { choice in
+            let state = try resident.state()
+            return try choice.display(in: state.displays, cursor: state.cursor).id
+        }
+        try showAutoChange(resident.slideshow(action, on: display))
+    case .advance(let ids):
+        let settings = try load(Files.config, fallback: Settings())
+        // A request of the user that arrives in the meantime replaces this one.
+        _ = try ChangeQueue.withLatestRequest(in: Files.storage) {
+            try change(.next, .defaults, settings: settings, only: ids)
+        }
     case .autostart:
         let settings = try load(Files.config, fallback: Settings())
         guard settings.launchAtLogin == true, settings.mode != .native, !ResidentClient.isRunning else { return }

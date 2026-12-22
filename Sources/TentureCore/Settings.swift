@@ -105,11 +105,15 @@ package struct Settings: Codable {
             .min { ($0.rank, -$0.key.count, $0.key) < ($1.rank, -$1.key.count, $1.key) }?.value
     }
 
-    /// List the images of the library, sorted by path. Subfolders are included, symbolic links are not.
+    /// List the images of the library, sorted by path. Subfolders are included, symbolic links are not, except
+    /// the library folder itself.
     ///
     /// - Parameter collection: Keep only this top-level folder. `nil` keeps them all.
     package func images(collection: String? = nil) -> [URL] {
         let excluded = Set(exclude)
+        // The enumerator lists nothing for a link. Other paths stay as written, since the history compares them.
+        let isLink = (try? FileManager.default.destinationOfSymbolicLink(atPath: root.path)) != nil
+        let root = isLink ? root.resolvingSymlinksInPath() : root
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
         guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys),
                                                           options: [.skipsHiddenFiles, .skipsPackageDescendants])

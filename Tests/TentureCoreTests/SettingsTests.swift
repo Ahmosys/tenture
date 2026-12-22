@@ -92,6 +92,13 @@ struct SettingsTests {
             settings.exclude = ["avatars"]
             #expect(settings.images().map(\.lastPathComponent) == ["1.png", "2.JPG"])
             #expect(settings.images(collection: "b").map(\.lastPathComponent) == ["2.JPG"])
+
+            // The library itself can be a link, but not what it contains.
+            let link = directory.appendingPathComponent("link")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: directory.appendingPathComponent("a"))
+            #expect(settings.images().map(\.lastPathComponent) == ["1.png", "2.JPG"])
+            settings.directory = link.path
+            #expect(settings.images().map(\.lastPathComponent) == ["1.png"])
         }
     }
 

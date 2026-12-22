@@ -10,6 +10,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
     case noDifferentWallpaper
     case noEarlierWallpaper
     case noDisplay
+    case unknownDisplay(String, connected: [String])
     case noImages(directory: String)
     case invalidFrame(String)
     case frameTooLarge
@@ -32,6 +33,8 @@ package enum TentureError: Error, Equatable, LocalizedError {
         case .noDifferentWallpaper: "No different wallpaper available in this collection"
         case .noEarlierWallpaper: "No earlier wallpaper available"
         case .noDisplay: "No desktop session available"
+        case .unknownDisplay(let name, let connected):
+            "\"\(name)\" does not match a single display. Connected: \(connected.joined(separator: ", "))"
         case .noImages(let directory): "No images in \(directory)"
         case .invalidFrame(let reason): "Invalid frame: \(reason)"
         case .frameTooLarge: "Resident frame too large"

@@ -4,13 +4,14 @@ Animated wallpaper changes for macOS, from the command line or a keyboard-driven
 
 ![The four transitions, one after the other: grow, wipe, slide and fade](docs/transitions.gif)
 
-Tenture picks an image from a folder and reveals it on every screen with a transition, in the spirit of [awww](https://codeberg.org/LGFae/awww) on Linux. *Tenture* is French for a wall hanging.
+Tenture picks an image from a folder and reveals it on your screens with a transition, in the spirit of [awww](https://codeberg.org/LGFae/awww) on Linux. *Tenture* is French for a wall hanging.
 
 - **Transitions**: `grow` (a circle opening from the pointer), `wipe`, `slide` and `fade`
 - **Random without repeats**: every image is shown once before any comes back
 - **History**: go back to earlier wallpapers, even after a restart
 - **Picker**: a searchable grid of thumbnails, driven from the keyboard
 - **Slideshow**: automatic changes, in random or alphabetical order, with pause and resume
+- **Several screens**: the same image everywhere, or a different one on each
 - **Placement**: fill, fit or stretch, and the part of the image to keep
 - **Light**: native Swift, no third-party dependencies, no CPU use when idle
 
@@ -64,6 +65,7 @@ Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture pr
 | `--transition NAME` | `grow`, `wipe`, `slide`, `fade` or `random` |
 | `--duration SECONDS` | From 0.1 to 5 |
 | `--scaling NAME`, `--anchor NAME` | [Placement](docs/guide.md#placement) of this image |
+| `--display NAME` | Change [one screen](docs/guide.md#several-screens) only: `cursor`, or a name such as `dell` |
 | `--dry-run` | Choose and decode the image without showing it |
 
 | Control Tenture | |
@@ -105,7 +107,7 @@ Every key is optional. An edit applies to the next change, without restarting an
 
 ## Limits
 
-- All screens show the same image.
+- The slideshow and the settings apply to all screens together.
 - `previous` does not restore dynamic wallpapers, separate wallpapers per Space, or the placement options of a single change.
 
 ## Documentation

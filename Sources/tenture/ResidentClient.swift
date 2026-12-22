@@ -4,22 +4,14 @@ import TentureCore
 /// Requests the CLI can send to the resident.
 nonisolated enum ResidentMessage: Int32 { case state, render, stop, slideshow }
 
-/// A connected display, described without AppKit.
-nonisolated struct Display: Codable {
-    /// Core Graphics display ID, used as the key of every `Snapshot`.
-    let id: String
-    /// Name shown to the user.
-    let name: String
-    /// Size in pixels.
-    let size: CGSize
-}
-
 /// Displays and the wallpaper on each one.
 nonisolated struct DesktopState: Codable {
     /// Connected displays.
     var displays = [Display]()
     /// Wallpaper of each display. An unknown one is left out.
     var paths = Snapshot()
+    /// ID of the display under the pointer.
+    var cursor: String?
     /// Pause of the automatic changes, if any.
     var pause: SlideshowClock.Pause?
 }
@@ -30,11 +22,6 @@ nonisolated struct ResidentReply: Codable {
     var state = DesktopState()
     /// Reason of the failure, or `nil` on success.
     var error: String?
-}
-
-/// Return the pixel size needed to fill the largest display.
-func pixelSize(_ displays: [Display]) -> CGSize {
-    displays.reduce(.zero) { CGSize(width: max($0.width, $1.size.width), height: max($0.height, $1.size.height)) }
 }
 
 /// Name of the local message port, unique per user.

@@ -15,7 +15,7 @@ sequenceDiagram
     C->>C: Choose the image, decode it
     C->>R: Send the pixels
     par Animation
-        R->>R: Animate every screen
+        R->>R: Animate the screens to change
     and Preparation
         C->>C: Decode the next image to disk
     end
@@ -28,7 +28,9 @@ sequenceDiagram
 2. **Start.** If `mode` is `resident` and the resident is not running, the command starts it.
 3. **Choice.** The settings, the history and the current wallpapers decide the image.
 4. **Pixels.** `random` and `next` usually find their image already decoded on disk. Other changes decode it now.
-5. **Animation.** The resident copies the pixels to graphics memory once, shared by all screens, and animates the screens together.
+5. **Animation.** The resident copies the pixels to graphics memory once, shared by the screens that show the image, and animates them together.
+
+With `--display`, only the pixels of that screen are sent, and only that screen is animated. The next image is always prepared for the largest screen, so that it suits a change on any of them.
 
 In **native mode** there is no resident. The command covers the desktop with its own window, animates it, changes the macOS wallpaper underneath, then removes the window and exits.
 
@@ -42,6 +44,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `Settings`, `JSONText` | Read the settings, and edit one key without losing the comments |
 | `History` | Earlier wallpapers, and random draws without repeats |
 | `Slideshow` | Order, interval and pause of the automatic changes |
+| `Displays` | Description of a screen, and choice of `--display` |
 | `Layout` | Placement of an image on a screen |
 | `Images`, `PreparedImage`, `Thumbnails` | Decode images, and keep the next one and the thumbnails on disk |
 | `Frames` | Format of the pixels sent to the resident |

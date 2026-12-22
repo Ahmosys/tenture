@@ -197,14 +197,15 @@ private final class PickerPanel: NSPanel {
 /// - Parameters:
 ///   - wallpapers: Images to show.
 ///   - current: Path of the wallpaper on each display.
+///   - target: ID of the display to change. `nil` stands for the one of the panel.
 /// - Returns: The chosen file, or `nil` when the panel is cancelled.
-func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot) throws -> URL? {
+func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?) throws -> URL? {
     let screens = try connectedScreens()
-    let screen = screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? screens[0]
+    let screen = screenUnderCursor(screens) ?? screens[0]
     let panel = PickerPanel(on: screen)
     var choice: URL?
     let model = PickerModel(
-        Gallery(wallpapers, selected: current[screen.displayID], columns: Layout.columns),
+        Gallery(wallpapers, selected: current[target ?? screen.displayID], columns: Layout.columns),
         // One size for all screens, so that they share the cache.
         thumbnails: Thumbnails(directory: Files.thumbnails,
                                size: CGSize(width: Layout.cell.width * 2, height: Layout.cell.height * 2))

@@ -78,4 +78,19 @@ package struct History: Codable {
         }
         return nil
     }
+
+    /// Return the latest other wallpaper of one display that can still be shown.
+    ///
+    /// The entries stay, because the other displays still need them. This display gets the returned path in
+    /// all those it went past, so that the next call goes further back.
+    package mutating func back(from current: Snapshot, on display: String) -> String? {
+        for index in previous.indices.reversed() {
+            let paths = Set(previous[index].values)
+            guard let path = previous[index][display] ?? (paths.count == 1 ? paths.first : nil),
+                  path != current[display], FileManager.default.isReadableFile(atPath: path) else { continue }
+            for passed in index..<previous.endIndex { previous[passed][display] = path }
+            return path
+        }
+        return nil
+    }
 }

@@ -48,6 +48,10 @@ struct FrameTests {
         #expect(throws: TentureError.self) { try decode(data, displays: ["1"]) }
     }
 
+    @Test func `a request can leave some displays alone`() throws {
+        #expect(try decode(payload(), displays: ["1", "2", "3"]).0 == request)
+    }
+
     @Test func `a missing file cannot be decoded`() {
         #expect(throws: TentureError.cannotDecode(path: "/missing")) {
             try decodeImage("/missing", filling: CGSize(width: 10, height: 10))

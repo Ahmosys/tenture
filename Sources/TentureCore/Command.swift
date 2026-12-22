@@ -37,6 +37,8 @@ package struct ChangeOptions: Equatable {
     package var scaling: Scaling?
     /// Part of the image to keep visible.
     package var anchor: Anchor?
+    /// Display to change. `nil` changes them all.
+    package var display: DisplayChoice?
     /// Choose and decode the image without showing it.
     package var dryRun = false
 
@@ -70,6 +72,7 @@ package enum Command: Equatable {
     tenture random [--collection NAME] | next | previous | pick | set PATH
             [--transition grow|wipe|slide|fade|random] [--duration 0.1...5] [--dry-run]
             [--scaling fill|fit|stretch] [--anchor center|top|top-left|left|...]
+            [--display cursor|NAME|ID]
     tenture list [--collection NAME] | current | history | demo | preview
     tenture mode [resident|native] | start | status | stop
     tenture login [on|off] | auto [30s|10m|1h30m|off|pause|resume|toggle]
@@ -174,6 +177,7 @@ package enum Command: Equatable {
             case "--anchor":
                 guard let anchor = Anchor(rawValue: value) else { throw .usage }
                 options.anchor = anchor
+            case "--display": options.display = DisplayChoice(value)
             default: throw .usage
             }
         }

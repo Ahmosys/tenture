@@ -81,17 +81,23 @@ func desktopState(_ resident: ResidentClient?) throws -> DesktopState {
     }
     connectApp()
     let screens = try connectedScreens()
-    var state = DesktopState(displays: screens.map(Display.init))
+    var state = DesktopState(displays: screens.map(Display.init), cursor: screenUnderCursor(screens)?.displayID)
     for screen in screens { state.paths[screen.displayID] = nativeWallpaper(of: screen) }
     return state
 }
 
 /// Let the user choose an image of the library. Returns `nil` when they cancel, or when a picker is already open.
-func pickFile(_ settings: Settings) throws -> URL? {
+///
+/// - Parameter display: Display to change. It is found before the panel opens, since choosing moves the pointer.
+func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws -> URL? {
     let wallpapers = settings.images().map { Wallpaper($0, in: settings.root) }
     guard !wallpapers.isEmpty else { throw TentureError.noImages(directory: settings.root.path) }
-    let current = try desktopState(ResidentClient()).paths
-    return try ChangeQueue.withPickerLock(in: Files.storage) { try pickWallpaper(wallpapers, current: current) } ?? nil
+    let desktop = try desktopState(ResidentClient())
+    let target = try display?.display(in: desktop.displays, cursor: desktop.cursor).id
+    display = target.map(DisplayChoice.named)
+    return try ChangeQueue.withPickerLock(in: Files.storage) {
+        try pickWallpaper(wallpapers, current: desktop.paths, target: target)
+    } ?? nil
 }
 
 /// Choose the next wallpaper and show it with the active mode.
@@ -113,51 +119,61 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     let resident = ResidentClient()
     let historyFile = resident == nil ? Files.nativeHistory : Files.residentHistory
     let desktop = try desktopState(resident)
-    let current = desktop.paths, size = pixelSize(desktop.displays)
+    let target = try options.display?.display(in: desktop.displays, cursor: desktop.cursor)
+    let targets = target.map { [$0] } ?? desktop.displays
+    let current = desktop.paths, shown = targets.compactMap { current[$0.id] }
+    // A prepared image suits any display. The others are decoded for those that show them.
+    let preparedSize = pixelSize(desktop.displays), size = pixelSize(targets)
     var history = try load(historyFile, fallback: History())
 
-    /// Show the same file on every connected display.
-    func onEveryDisplay(_ file: URL) -> Snapshot {
-        Dictionary(desktop.displays.map { ($0.id, file.path) }) { first, _ in first }
+    /// Show the same file on every display to change.
+    func onTargets(_ file: URL) -> Snapshot {
+        Dictionary(targets.map { ($0.id, file.path) }) { first, _ in first }
     }
     let destinations: Snapshot
     var prepared: PreparedImage?
     var prepareNext: (@Sendable () -> Void)?
     switch selection {
     case .previous:
-        guard let last = history.back(from: current, displays: desktop.displays.map(\.id))
-        else { throw TentureError.noEarlierWallpaper }
-        destinations = last
+        if let target {
+            guard let path = history.back(from: current, on: target.id) else { throw TentureError.noEarlierWallpaper }
+            destinations = [target.id: path]
+        } else {
+            guard let last = history.back(from: current, displays: desktop.displays.map(\.id))
+            else { throw TentureError.noEarlierWallpaper }
+            // Displays that already show their earlier wallpaper have nothing to animate.
+            destinations = last.filter { current[$0.key] != $0.value }
+        }
     case .next where settings.sorting ?? .random != .random:
         let sorting = settings.sorting!, files = settings.images()
         // No folder has such a name, so a random draw never takes this image for its own.
         let order = "/" + sorting.rawValue
-        let shown = desktop.displays.first.flatMap { current[$0.id] }
-        guard let file = sorting.file(after: shown, in: files), Set(current.values) != [file.path]
+        guard let file = sorting.file(after: targets.first.flatMap { current[$0.id] }, in: files), Set(shown) != [file.path]
         else { throw TentureError.noDifferentWallpaper }
-        prepared = PreparedImage(from: Files.prepared, collection: order, filling: size)
-        destinations = onEveryDisplay(file)
+        prepared = PreparedImage(from: Files.prepared, collection: order, filling: preparedSize)
+        destinations = onTargets(file)
         if let next = sorting.file(after: file.path, in: files)?.path {
-            prepareNext = { try? PreparedImage.save(next, collection: order, filling: size, to: Files.prepared) }
+            prepareNext = { try? PreparedImage.save(next, collection: order, filling: preparedSize, to: Files.prepared) }
         }
     case .random, .next:
         let collection: String? = if case .random(let name) = selection { name } else { nil }
         let files = settings.images(collection: collection)
-        prepared = PreparedImage(from: Files.prepared, collection: collection, filling: size)
+        prepared = PreparedImage(from: Files.prepared, collection: collection, filling: preparedSize)
         guard let file = history.draw(files, collection: collection, current: current, preferring: prepared?.image.path)
         else { throw TentureError.noDifferentWallpaper }
-        destinations = onEveryDisplay(file)
+        destinations = onTargets(file)
         // Drawn on a copy: the real draw happens at the next change, which can still refuse this image.
         var upcoming = history
-        if let next = upcoming.draw(files, collection: collection, current: destinations)?.path {
-            prepareNext = { try? PreparedImage.save(next, collection: collection, filling: size, to: Files.prepared) }
+        let after = current.merging(destinations) { $1 }
+        if let next = upcoming.draw(files, collection: collection, current: after)?.path {
+            prepareNext = { try? PreparedImage.save(next, collection: collection, filling: preparedSize, to: Files.prepared) }
         }
     case .set(let file):
-        destinations = onEveryDisplay(file)
+        destinations = onTargets(file)
     case .pick:
         preconditionFailure("pick is resolved to a file before the change")
     }
-    if selection != .previous && destinations != current { history.remember(current) }
+    if selection != .previous && current.merging(destinations, uniquingKeysWith: { $1 }) != current { history.remember(current) }
 
     let isChosen = if case .set = selection { true } else { false }
     let request = RenderRequest(paths: destinations, effect: effect, seconds: seconds,
@@ -179,11 +195,11 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
         if let prepareNext { DispatchQueue.global(qos: .userInitiated).async(group: preparation, execute: prepareNext) }
         try resident.render(request, images: images)
         try save(history, to: historyFile)
-        print("Completed \(effect.rawValue) on \(desktop.displays.count) display(s) in resident mode")
+        print("Completed \(effect.rawValue) on \(destinations.count) display(s) in resident mode")
         preparation.wait()
         return
     }
-    let screens = try connectedScreens()
+    let screens = try connectedScreens().filter { destinations[$0.displayID] != nil }
     // Exits the process, which also releases the change lock.
     runApp(timeout: .seconds(20)) {
         try await changeNatively(request, from: current, screens: screens) { try save(history, to: historyFile) }
@@ -280,11 +296,11 @@ func run(_ command: Command) throws {
         let settings = try load(Files.config, fallback: Settings())
         let seconds = try validDuration(settings.duration)
         runApp { try await preview(settings, seconds: seconds) }
-    case .change(var selection, let options):
+    case .change(var selection, var options):
         let settings = try load(Files.config, fallback: Settings())
         if selection == .pick {
             connectApp()
-            guard let file = try pickFile(settings) else { return }
+            guard let file = try pickFile(settings, for: &options.display) else { return }
             selection = .set(file)
         }
         if options.dryRun {

@@ -24,6 +24,8 @@ struct CommandTests {
          .change(.set(URL(fileURLWithPath: "/a.png")), ChangeOptions(transition: .wipe, duration: 2))),
         (["set", "/a.png", "--duration", "0.3"],
          .change(.set(URL(fileURLWithPath: "/a.png")), ChangeOptions(duration: 0.3))),
+        (["next", "--display", "cursor"], .change(.next, ChangeOptions(display: .cursor))),
+        (["pick", "--display", "Built-in"], .change(.pick, ChangeOptions(display: .named("Built-in")))),
     ] as [([String], Command)])
     func parses(arguments: [String], expected: Command) throws {
         #expect(try Command(arguments: arguments) == expected)
@@ -31,7 +33,7 @@ struct CommandTests {
 
     @Test(arguments: [
         ["foo"], ["mode", "foo"], ["login", "maybe"], ["login", "on", "extra"], ["next", "--collection", "a"], ["auto", "5", "extra"], ["set"], ["status", "extra"], ["previous", "--collection", "a"],
-        ["random", "--transition"], ["random", "--transition", "spin"], ["random", "--duration", "abc"],
+        ["random", "--transition"], ["next", "--display"], ["random", "--transition", "spin"], ["random", "--duration", "abc"],
     ])
     func rejects(arguments: [String]) {
         #expect(throws: TentureError.usage) { try Command(arguments: arguments) }

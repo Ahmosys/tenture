@@ -56,6 +56,25 @@ struct HistoryTests {
         #expect(restored == ["external": "/bin/sh"])
     }
 
+    @Test func `going back on one display leaves the history of the others`() {
+        var history = History()
+        // Left went from sh to ls to cat, then right from sh to ls.
+        history.remember(["left": "/bin/sh", "right": "/bin/sh"])
+        history.remember(["left": "/bin/ls", "right": "/bin/sh"])
+        history.remember(["left": "/missing-image", "right": "/bin/sh"])
+        history.remember(["left": "/bin/cat", "right": "/bin/sh"])
+        var current = ["left": "/bin/cat", "right": "/bin/ls"]
+        for expected in ["/bin/ls", "/bin/sh"] {
+            let path = history.back(from: current, on: "left")
+            #expect(path == expected)
+            current["left"] = path
+        }
+        let end = history.back(from: current, on: "left")
+        #expect(end == nil)
+        let right = history.back(from: current, displays: ["left", "right"])
+        #expect(right == ["left": "/bin/sh", "right": "/bin/sh"])
+    }
+
     @Test func `history keeps the last 100 changes`() {
         var history = History()
         for index in 0..<150 { history.remember(["screen": "/\(index)"]) }

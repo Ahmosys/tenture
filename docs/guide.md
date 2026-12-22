@@ -7,7 +7,7 @@ How each feature behaves. The commands and settings are listed in the [README](.
 | | `resident` | `native` |
 |---|---|---|
 | Who draws the wallpaper | Tenture, in a window below the Finder icons | macOS |
-| Background process | Yes, usually 30 to 90 MB with two displays | None |
+| Background process | Yes, usually 30 to 90 MB with two displays. More when each shows its own image | None |
 | Transitions | Smooth | Can stutter with large images |
 | Slideshow and `anchor` | Yes | No |
 
@@ -20,6 +20,20 @@ In resident mode, macOS keeps its own wallpaper below the one Tenture draws. The
 - If you call `tenture` several times during a transition, only the last call runs next.
 - The history keeps the last 100 changes. Each mode has its own. If you changed the wallpaper in native mode since, the resident starts from the native history.
 - `set` can show any file, even outside the library or in an excluded folder.
+
+## Several screens
+
+By default, a change applies to all screens. With `--display`, `random`, `next`, `previous`, `pick` and `set` change a single one, and the others stay as they are:
+
+```sh
+tenture next --display cursor          # the screen under the pointer, handy for a shortcut
+tenture set lake.jpg --display dell    # by name, or a part of it
+```
+
+- `tenture current` lists the names. If two screens have the same name, use the ID that the error message shows.
+- `tenture previous --display NAME` goes back on that screen only. The history of the others is kept.
+- With `pick`, `cursor` is the screen under the pointer when the picker opens.
+- The slideshow changes all screens together, so its next change gives them the same image again. A change on one screen also restarts its count.
 
 ## Picker
 

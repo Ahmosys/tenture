@@ -5,7 +5,7 @@ import IOSurface
 
 /// A wallpaper change, ready to be drawn.
 package struct RenderRequest: Codable, Equatable, Sendable {
-    /// Image to show on each display.
+    /// Image to show on each display to change. The others keep theirs.
     package let paths: Snapshot
     /// Animation to play.
     package let effect: Effect
@@ -141,14 +141,14 @@ package enum FramePayload {
     /// - Parameters:
     ///   - bytes: The message, read in place. Bridging the `CFData` to `Data` copies the whole image, and
     ///     malloc then keeps those pages in the resident.
-    ///   - displays: IDs of the connected displays, which the request must match exactly.
+    ///   - displays: IDs of the connected displays, which must include those of the request.
     package static func decode(_ bytes: UnsafeRawBufferPointer,
                                displays: Set<String>) throws -> (RenderRequest, [String: IOSurface]) {
         guard bytes.count <= maxBytes else { throw TentureError.frameTooLarge }
         let (header, pixels) = try Packed.split(bytes, as: Header.self)
         let request = header.request
         _ = try validDuration(request.seconds)
-        guard !displays.isEmpty, Set(request.paths.keys) == displays
+        guard !request.paths.isEmpty, displays.isSuperset(of: request.paths.keys)
         else { throw TentureError.invalidFrame("displays changed") }
         guard header.frames.count <= displays.count,
               Set(header.frames.map(\.path)) == Set(request.paths.values)

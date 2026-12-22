@@ -39,7 +39,7 @@ package struct PreparedImage {
     /// - Parameters:
     ///   - file: Where `save` wrote it.
     ///   - collection: Collection of the current request.
-    ///   - size: Area to fill. It changes with the displays.
+    ///   - size: Area to fill: the largest display, so that the image suits a change on any of them.
     package init?(from file: URL, collection: String?, filling size: CGSize) {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe),
               let (header, pixels) = try? data.withUnsafeBytes({ try Packed.split($0, as: Header.self) }),

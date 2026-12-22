@@ -9,14 +9,14 @@ import TentureCore
 /// - Parameters:
 ///   - request: Wallpaper of each display, with the effect and its duration.
 ///   - current: Wallpapers shown before the change.
-///   - screens: Screens to update.
+///   - screens: Screens to update. The others are left alone.
 ///   - save: Persists the history. Called only when every screen was updated.
 func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [NSScreen],
                     save: () throws -> Void) async throws {
     // The cover must match what macOS draws below, and macOS has no anchor.
     var layout = request.layout
     layout.anchor = .center
-    let images = await decodeImages(Set(request.paths.values).union(current.values), filling: pixelSize(screens))
+    let images = await decodeImages(Set(request.paths.values).union(screens.compactMap { current[$0.displayID] }), filling: pixelSize(screens))
     var destinations = [String: CGImage]()
     for screen in screens {
         guard let path = request.paths[screen.displayID] else { throw TentureError.noDisplay }

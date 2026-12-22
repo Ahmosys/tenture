@@ -8,35 +8,40 @@ private nonisolated let log = Logger(subsystem: "local.tenture", category: "resi
 /// Serial queue on which messages are received, one at a time.
 private nonisolated let requests = DispatchQueue(label: "tenture.requests")
 
+/// The wallpaper of one display.
+private struct Shown {
+    let path: String
+    /// Decoded image, kept to draw it again when the displays change. Displays can share it.
+    let image: IOSurface
+    let layout: Layout
+}
+
 /// Windows and wallpapers of the resident. Lives on the main actor.
 private final class Desktop {
     /// The only instance: a process draws a single desktop.
     static let shared = Desktop()
 
-    /// Wallpaper shown on each display.
-    private(set) var paths = Snapshot()
+    /// Wallpaper of each display. A disconnected one keeps its own until the next change, since an external
+    /// display can disappear while it sleeps.
+    private var shown = [String: Shown]()
     /// Number of rebuilds, used to notice displays that changed while a request was decoded.
     private(set) var generation = 0
     /// One stage per connected screen.
     private var stages = [Stage]()
-    /// Decoded wallpapers by path, kept to redraw them when the displays change.
-    private var images = [String: IOSurface]()
-    /// Placement of the wallpapers.
-    private var layout = Layout()
-    /// Placement given to macOS with its last wallpaper, or `nil` before the first update.
-    private var nativeLayout: Layout?
+    /// Placement given to macOS with the last wallpaper of each display.
+    private var nativeLayouts = [String: Layout]()
     /// Pending update of the macOS wallpaper, replaced by each new change.
     private var nativeSync: Task<Void, Never>?
 
-    /// IDs of the displays a request must cover.
+    /// IDs of the displays a request can change.
     var displays: Set<String> { Set(stages.map(\.screen.displayID)) }
 
     /// Displays and wallpapers, as the CLI needs them. macOS answers for a display without a stage image.
     var state: DesktopState {
-        var state = DesktopState(displays: stages.map { Display($0.screen) }, paths: paths, pause: AutoChange.shared.pause)
-        for stage in stages where paths[stage.screen.displayID] == nil {
-            state.paths[stage.screen.displayID] = nativeWallpaper(of: stage.screen)
-        }
+        let screens = stages.map(\.screen)
+        var state = DesktopState(displays: screens.map(Display.init), cursor: screenUnderCursor(screens)?.displayID,
+                                 pause: AutoChange.shared.pause)
+        for screen in screens { state.paths[screen.displayID] = shown[screen.displayID]?.path ?? nativeWallpaper(of: screen) }
         return state
     }
 
@@ -44,29 +49,27 @@ private final class Desktop {
     func rebuild() {
         generation += 1
         let old = stages
-        let shared = Set(paths.values).count == 1 ? paths.values.first : nil
-        var restored = Snapshot()
+        // A new display joins the others when they all show the same image.
+        let shared = Set(shown.values.map(\.path)).count == 1 ? shown.values.first : nil
         stages = NSScreen.screens.map { Stage($0, kind: .desktop) }
         withoutActions {
             for stage in stages {
                 let id = stage.screen.displayID
-                if let path = paths[id] ?? shared, let image = images[path] {
-                    stage.show(image, layout: layout)
-                    stage.window.orderFrontRegardless()
-                    restored[id] = path
-                }
+                guard let wallpaper = shown[id] ?? shared else { continue }
+                stage.show(wallpaper.image, layout: wallpaper.layout)
+                stage.window.orderFrontRegardless()
+                shown[id] = wallpaper
             }
             old.forEach { $0.window.orderOut(nil) }
         }
-        paths = restored
         scheduleNativeSync()
         log.info("Rebuilt \(self.stages.count) display(s)")
     }
 
     /// Start animating to the requested wallpapers.
     ///
-    /// The payload was validated against `displays`, so every stage has an image as long as the generation
-    /// has not changed since.
+    /// The payload was validated against `displays`, so every requested display has a stage and an image as long
+    /// as the generation has not changed since.
     ///
     /// - Parameters:
     ///   - request: Wallpaper of each display, with the effect and its duration.
@@ -79,18 +82,19 @@ private final class Desktop {
         guard generation == self.generation else { return false }
         nativeSync?.cancel()
         AutoChange.shared.cancel()
-        let replaced = Array(self.images.values)
-        paths = request.paths
-        self.images = images
-        layout = request.layout
-        Stage.transition(stages, effect: request.effect, seconds: request.seconds, layout: layout,
+        let old = shown.values.map(\.image), displays = displays
+        shown = shown.filter { displays.contains($0.key) }
+        for (id, path) in request.paths { shown[id] = Shown(path: path, image: images[path]!, layout: request.layout) }
+        let replaced = old.filter { image in !shown.values.contains { $0.image === image } }
+        let changing = stages.filter { request.paths[$0.screen.displayID] != nil }
+        Stage.transition(changing, effect: request.effect, seconds: request.seconds, layout: request.layout,
                          image: { images[request.paths[$0.screen.displayID]!]! }) {
             done()
             self.scheduleNativeSync()
             AutoChange.shared.changed(isChosen: request.isChosen)
             self.discard(replaced)
         }
-        for stage in stages where !stage.window.isVisible { stage.window.orderFrontRegardless() }
+        for stage in changing where !stage.window.isVisible { stage.window.orderFrontRegardless() }
         return true
     }
 
@@ -113,7 +117,7 @@ private final class Desktop {
     /// bar blink, so it waits for a quiet moment instead of running at each change.
     func scheduleNativeSync() {
         nativeSync?.cancel()
-        guard !paths.isEmpty else { return }
+        guard !shown.isEmpty else { return }
         nativeSync = Task {
             try? await Task.sleep(for: .seconds(1))
             if !Task.isCancelled { syncNative() }
@@ -126,12 +130,14 @@ private final class Desktop {
             // Read each time, so that editing the settings needs no restart.
             guard try load(Files.config, fallback: Settings()).syncNative ?? true else { return }
             for stage in stages {
-                guard let path = paths[stage.screen.displayID],
-                      nativeWallpaper(of: stage.screen) != path || nativeLayout != layout else { continue }
-                try NSWorkspace.shared.setWallpaper(path, for: stage.screen, layout: layout)
-                log.info("Updated the macOS wallpaper of display \(stage.screen.displayID, privacy: .public)")
+                let id = stage.screen.displayID
+                guard let wallpaper = shown[id],
+                      nativeWallpaper(of: stage.screen) != wallpaper.path || nativeLayouts[id] != wallpaper.layout
+                else { continue }
+                try NSWorkspace.shared.setWallpaper(wallpaper.path, for: stage.screen, layout: wallpaper.layout)
+                nativeLayouts[id] = wallpaper.layout
+                log.info("Updated the macOS wallpaper of display \(id, privacy: .public)")
             }
-            nativeLayout = layout
         } catch {
             log.error("Cannot update the macOS wallpaper: \(error.localizedDescription, privacy: .public)")
         }

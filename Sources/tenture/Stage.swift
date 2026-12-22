@@ -23,6 +23,11 @@ extension Display {
 /// Return the pixel size needed to fill the largest screen.
 func pixelSize(_ screens: [NSScreen]) -> CGSize { pixelSize(screens.map(Display.init)) }
 
+/// Return the screen under the pointer.
+func screenUnderCursor(_ screens: [NSScreen]) -> NSScreen? {
+    screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+}
+
 /// An image that a layer can draw.
 protocol LayerImage {
     var width: Int { get }

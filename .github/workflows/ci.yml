@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push replaces the run of the previous one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Xcode ${{ matrix.xcode }}
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported toolchain, with Swift 6.2, and the latest one of this image.
+        xcode: ["26.0.1", "26.6"]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - name: Build
+        run: swift build -c release
+      - name: Unit tests
+        run: swift test
+      # They animate a real desktop, so only their syntax is checked here.
+      - name: Syntax of the end-to-end tests
+        run: |
+          sh -n Tests/ResidentTests.sh
+          sh -n Tests/NativeTests.sh

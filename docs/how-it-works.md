@@ -103,6 +103,8 @@ Each fact has one home: commands and settings in the README, behavior in the [gu
 swift test                      # unit tests, never touch the desktop
 ```
 
+GitHub Actions runs them at each push to `main` and on pull requests, with the oldest and the latest supported Xcode.
+
 The end-to-end tests animate the real desktop. They need a release build and a stopped resident, and use a temporary home folder instead of your settings and history:
 
 ```sh

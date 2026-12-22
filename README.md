@@ -156,6 +156,8 @@ After a login, you see the macOS wallpaper until the first change. It is the las
 
 In resident mode, the process starts by itself at the first change. To have it ready from the login, run `tenture login on`. This saves `launchAtLogin` in the settings and adds `~/Library/LaunchAgents/local.tenture.login.plist`. Nothing starts in native mode.
 
+Once the agent is installed, launchd also runs the resident when `tenture start` or a change starts it. The process then does not depend on the terminal or app that ran the command. Each start loads the agent again, because macOS refuses to run an agent whose executable was rebuilt since it was loaded.
+
 - If you edit the setting by hand, `false` applies from the next login, and `true` once you have changed the wallpaper one time.
 - macOS can list Tenture in System Settings, under Login Items. Blocking it there wins over the setting.
 - If you move the executable, run `tenture login on` again.

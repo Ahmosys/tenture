@@ -2,8 +2,8 @@ import Foundation
 
 /// The launchd agent that starts the resident when the user logs in.
 ///
-/// Only the file is managed: launchd reads the folder at login. Loading or unloading the agent right away
-/// would start or kill a resident for nothing.
+/// Installing or removing it only changes the file, which launchd reads at login. Loading or unloading the
+/// agent at that point would start or kill a resident for nothing. `launch()` loads it on demand.
 package struct LoginItem {
     /// Name of the agent.
     static let label = "local.tenture.login"
@@ -51,5 +51,33 @@ package struct LoginItem {
         guard enabled else { return try remove() }
         if let installed = self.executable, FileManager.default.isExecutableFile(atPath: installed) { return }
         try install(executable: executable)
+    }
+
+    /// Have launchd start the agent now, and return whether it accepted.
+    ///
+    /// The agent is always loaded again: launchd remembers the signature of the executable, and refuses to
+    /// start one that was rebuilt since. This kills a resident that the agent already runs.
+    package func launch() -> Bool {
+        let domain = "gui/\(getuid())"
+        // Fails when the agent is not loaded, which is fine.
+        _ = Self.launchctl("bootout", "\(domain)/\(Self.label)")
+        // launchd refuses to load an agent whose last process is still ending.
+        for attempt in 0..<5 {
+            if attempt > 0 { usleep(100_000) }
+            if Self.launchctl("bootstrap", domain, file.path) { return true }
+        }
+        return false
+    }
+
+    /// Run `launchctl` silently, and return whether it succeeded.
+    private static func launchctl(_ arguments: String...) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return false }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
     }
 }

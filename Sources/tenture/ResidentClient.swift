@@ -95,20 +95,33 @@ struct ResidentClient {
     }
 
     /// Return a client for the running resident, starting it first when needed.
+    ///
+    /// - Parameter agent: Login agent of this executable, when the settings allow it to run. launchd then
+    ///   owns the resident, which no longer depends on the program that called the CLI.
     @discardableResult
-    static func start() throws -> ResidentClient {
+    static func start(with agent: LoginItem?) throws -> ResidentClient {
         if let client = ResidentClient() { return client }
+        if let agent, agent.launch(), let client = try waitUntilReady() { return client }
+        // No agent, or launchd refused it: the user can block it in System Settings.
         let pid = try spawnDetached(["serve"])
+        guard let client = try waitUntilReady(pid) else { throw TentureError.residentDidNotStart }
+        return client
+    }
+
+    /// Wait up to 5 seconds for the resident to answer. Returns `nil` when it does not.
+    ///
+    /// - Parameter pid: Child process to watch, to stop waiting as soon as it ends.
+    private static func waitUntilReady(_ pid: pid_t? = nil) throws -> ResidentClient? {
         for _ in 0..<100 {
             if let client = ResidentClient() {
                 _ = try client.state()
                 return client
             }
             var status: Int32 = 0
-            if waitpid(pid, &status, WNOHANG) == pid { break }
+            if let pid, waitpid(pid, &status, WNOHANG) == pid { return nil }
             usleep(50_000)
         }
-        throw TentureError.residentDidNotStart
+        return nil
     }
 
     /// Launch this executable in the background, in its own session.

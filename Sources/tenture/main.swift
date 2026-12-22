@@ -107,7 +107,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     let effect = (options.transition ?? settings.transition).resolved()
 
     if !options.dryRun {
-        if settings.mode == .resident { try ResidentClient.start() }
+        if settings.mode == .resident { try ResidentClient.start(with: usableLoginItem(settings)) }
         if settings.mode == .native { try ResidentClient.stop() }
     }
     let resident = ResidentClient()
@@ -197,6 +197,13 @@ func executablePath() throws -> String {
     return path
 }
 
+/// Return the login agent if it can start the resident now: `autostart` obeys the setting, and the agent must
+/// point to this executable.
+func usableLoginItem(_ settings: Settings) throws -> LoginItem? {
+    let path = try executablePath()
+    return settings.launchAtLogin == true && Files.loginItem.executable == path ? Files.loginItem : nil
+}
+
 /// Print the interval, the order and the pause of the automatic changes.
 ///
 /// - Parameter state: State of the resident, or `nil` when it is not running.
@@ -222,7 +229,7 @@ func run(_ command: Command) throws {
     case .setMode(let mode):
         try Settings.save(mode: mode, to: Files.config)
         switch mode {
-        case .resident: try ResidentClient.start()
+        case .resident: try ResidentClient.start(with: usableLoginItem(load(Files.config, fallback: Settings())))
         case .native: try ResidentClient.stop()
         }
         try run(.showMode)

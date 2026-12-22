@@ -12,7 +12,7 @@ Follow the [installation](README.md#install), then read [How it works](docs/how-
 2. Put the logic in `TentureCore`, with unit tests, and what touches the desktop in `tenture`. Do not add third-party dependencies.
 3. Update the documentation in the same commit.
 4. Run `swift test`. If you changed the resident, the native mode or an animation, also run the [end-to-end tests](docs/how-it-works.md#tests), which animate your desktop.
-5. Open a pull request. The CI builds Tenture and runs the unit tests with the oldest and the latest supported Xcode.
+5. Open a pull request. The CI must pass.
 
 Use English and [Conventional Commits](https://www.conventionalcommits.org), such as `fix: keep the pause after a restart`, with one logical change per commit.
 
@@ -28,11 +28,15 @@ The type of the commits decides the next version:
 |---|---|---|
 | `feat!:`, `fix!:` or any other type with `!`: something that worked must be changed by the user | 0.**2**.0 | **2**.0.0 |
 | `feat:` | 0.**2**.0 | 1.**1**.0 |
-| `fix:`, `perf:` | 0.1.**1** | 1.0.**1** |
+| `fix:`, `perf:`, `revert:` | 0.1.**1** | 1.0.**1** |
 | Other types | No release | No release |
 
 For example, a renamed setting or a removed option is a breaking change. A new setting whose default keeps the current behavior is not.
 
 ### Publish a version
 
-[release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and its changelog, written from the commits. Merge it to create the tag and the GitHub release. Do not edit the version number or `CHANGELOG.md` elsewhere.
+[release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and its changelog, written from the commits. Merge it once its CI passes: the release workflow creates the tag, builds the archive for Apple silicon and Intel, and publishes the release with it. Do not edit the version number or `CHANGELOG.md` elsewhere. In `release-please-config.json`, only the types that lead to a release are visible in the changelog: showing another one would make it publish versions too.
+
+If the workflow fails, the release stays a draft: run its failed job again. `sh Scripts/package.sh` builds the same archive locally, in `.build/package`.
+
+The archive is not signed with an Apple developer account. Anyone can check that it comes from this repository with `gh attestation verify FILE --repo Ahmosys/tenture`.

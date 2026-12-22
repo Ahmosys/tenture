@@ -32,3 +32,7 @@ The type of the commits decides the next version:
 | Other types | No release | No release |
 
 For example, a renamed setting or a removed option is a breaking change. A new setting whose default keeps the current behavior is not.
+
+### Publish a version
+
+[release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and its changelog, written from the commits. Merge it to create the tag and the GitHub release. Do not edit the version number or `CHANGELOG.md` elsewhere.

@@ -29,4 +29,5 @@ Its windows still cover the desktop while it runs. Native mode changes the real 
 - Logic goes in `TentureCore`, with unit tests. Anything that needs AppKit goes in `tenture`.
 - Measure speed and memory before and after a change to the resident or to image decoding.
 - Update the documentation in the same commit. Commands and settings go in `README.md`, behavior in `docs/guide.md`, internals in `docs/how-it-works.md`. A new setting also goes in `config.example.jsonc` and `config.schema.json`.
+- The type of a commit decides the next version: see `CONTRIBUTING.md`. release-please writes the version number and `CHANGELOG.md`: do not edit them.
 - English everywhere. Conventional Commits, one logical change each. Commit and push only when asked.

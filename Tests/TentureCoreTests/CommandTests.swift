@@ -12,8 +12,10 @@ struct CommandTests {
         (["login", "on"], .setLogin(true)),
         (["login", "off"], .setLogin(false)),
         (["auto"], .showAutoChange),
-        (["auto", "30"], .setAutoChange(30)),
-        (["auto", "off"], .setAutoChange(0)),
+        (["auto", "1h30m"], .setAutoChange(try! Interval("90"))),
+        (["auto", "off"], .setAutoChange(.off)),
+        (["auto", "toggle"], .slideshow(.toggle)),
+        (["next", "--dry-run"], .change(.next, ChangeOptions(dryRun: true))),
         (["previous"], .change(.previous, ChangeOptions())),
         (["list", "--collection", "natures"], .list(collection: "natures")),
         (["random", "--collection", "natures", "--dry-run"],
@@ -28,16 +30,16 @@ struct CommandTests {
     }
 
     @Test(arguments: [
-        ["foo"], ["mode", "foo"], ["login", "maybe"], ["login", "on", "extra"], ["auto", "often"], ["auto", "5", "extra"], ["set"], ["status", "extra"], ["previous", "--collection", "a"],
+        ["foo"], ["mode", "foo"], ["login", "maybe"], ["login", "on", "extra"], ["next", "--collection", "a"], ["auto", "5", "extra"], ["set"], ["status", "extra"], ["previous", "--collection", "a"],
         ["random", "--transition"], ["random", "--transition", "spin"], ["random", "--duration", "abc"],
     ])
     func rejects(arguments: [String]) {
         #expect(throws: TentureError.usage) { try Command(arguments: arguments) }
     }
 
-    @Test(arguments: ["0", "0.5", "1441", "-5", "nan"])
-    func `interval must stay in range`(value: String) {
-        #expect(throws: TentureError.self) { try Command(arguments: ["auto", value]) }
+    @Test(arguments: ["often", "refresh", "5s"])
+    func `an unknown interval is explained`(value: String) {
+        #expect(throws: TentureError.invalidInterval(value)) { try Command(arguments: ["auto", value]) }
     }
 
     @Test(arguments: ["0", "6", "nan"])

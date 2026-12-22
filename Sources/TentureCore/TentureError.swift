@@ -6,7 +6,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
     case unreadable(path: String, reason: String)
     case cannotDecode(path: String)
     case invalidDuration(Double)
-    case invalidInterval(Double)
+    case invalidInterval(String)
     case noDifferentWallpaper
     case noEarlierWallpaper
     case noDisplay
@@ -16,6 +16,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
     case residentUnavailable(code: Int32)
     case residentRejected(String)
     case residentDidNotStart
+    case residentNeeded
     case residentDidNotStop
     case nativeChangeFailed([String])
     case animationTimedOut
@@ -27,7 +28,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
         case .unreadable(let path, let reason): "Cannot read \(path): \(reason)"
         case .cannotDecode(let path): "Cannot decode \(path)"
         case .invalidDuration(let value): "Duration \(value) is outside 0.1...5 seconds"
-        case .invalidInterval(let value): "Interval \(value) is outside 1...1440 minutes"
+        case .invalidInterval(let value): "\"\(value)\" is not an interval from 10s to 7d, such as 30s, 10m or 1h30m"
         case .noDifferentWallpaper: "No different wallpaper available in this collection"
         case .noEarlierWallpaper: "No earlier wallpaper available"
         case .noDisplay: "No desktop session available"
@@ -37,6 +38,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
         case .residentUnavailable(let code): "Resident unavailable (\(code))"
         case .residentRejected(let reason): reason
         case .residentDidNotStart: "Cannot start resident"
+        case .residentNeeded: "Automatic changes need the resident: run `tenture start`"
         case .residentDidNotStop: "Resident did not stop"
         case .nativeChangeFailed(let failures): failures.joined(separator: "\n")
         case .animationTimedOut: "Animation timed out"

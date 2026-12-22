@@ -2,7 +2,7 @@ import Foundation
 import TentureCore
 
 /// Requests the CLI can send to the resident.
-nonisolated enum ResidentMessage: Int32 { case state, render, stop, reschedule }
+nonisolated enum ResidentMessage: Int32 { case state, render, stop, slideshow }
 
 /// A connected display, described without AppKit.
 nonisolated struct Display: Codable {
@@ -20,6 +20,8 @@ nonisolated struct DesktopState: Codable {
     var displays = [Display]()
     /// Wallpaper of each display. An unknown one is left out.
     var paths = Snapshot()
+    /// Pause of the automatic changes, if any.
+    var pause: SlideshowClock.Pause?
 }
 
 /// Answer of the resident to any message.
@@ -75,8 +77,10 @@ struct ResidentClient {
         try send(.render, FramePayload.encode(request, images: images))
     }
 
-    /// Have the resident read the interval of the automatic changes again.
-    func reschedule() throws { try send(.reschedule) }
+    /// Pause, resume or refresh the automatic changes, and return the resulting state.
+    func slideshow(_ action: SlideshowAction) throws -> DesktopState {
+        try send(.slideshow, Data(action.rawValue.utf8))
+    }
 
     /// Stop the resident, if any, and wait until it is gone.
     static func stop() throws {

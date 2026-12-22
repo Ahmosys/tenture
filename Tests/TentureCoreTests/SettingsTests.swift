@@ -32,17 +32,18 @@ struct SettingsTests {
         }
     }
 
-    @Test func `the interval of automatic changes is saved, turned off and checked`() throws {
+    @Test func `the interval of automatic changes is saved and turned off`() throws {
         try withDirectory { directory in
             let file = directory.appendingPathComponent("config.json")
-            #expect(try Settings().autoChangeInterval() == nil)
-            for (minutes, seconds) in [(1440, 86_400), (1.5, 90), (0, nil)] as [(Double, Double?)] {
-                try Settings.save(autoChange: minutes, to: file)
-                #expect(try load(file, fallback: Settings()).autoChangeInterval() == seconds)
+            for interval in [try Interval("1h30m"), .off] {
+                try Settings.save(autoChange: interval, to: file)
+                #expect(try load(file, fallback: Settings()).autoChange == interval)
             }
-            var settings = Settings()
-            settings.autoChange = 0.1
-            #expect(throws: TentureError.invalidInterval(0.1)) { try settings.autoChangeInterval() }
+            // Written by hand, a number is in minutes.
+            let json = #"{"directory":"/","exclude":[],"transition":"fade","duration":1,"autoChange":30,"sorting":"ascending"}"#
+            try Data(json.utf8).write(to: file)
+            let settings = try load(file, fallback: Settings())
+            #expect(settings.autoChange?.seconds == 1800 && settings.sorting == .ascending)
         }
     }
 
@@ -76,7 +77,7 @@ struct SettingsTests {
         #expect(settings.directory == defaults.directory && settings.exclude == defaults.exclude)
         #expect(settings.transition == defaults.transition && settings.duration == defaults.duration)
         #expect(settings.syncNative == true && settings.launchAtLogin == false && settings.mode == nil)
-        #expect(settings.autoChange == 0 && settings.layout == defaults.layout)
+        #expect(settings.autoChange == .off && settings.sorting == .random && settings.layout == defaults.layout)
 
         try withDirectory { directory in
             let file = directory.appendingPathComponent("config.json")

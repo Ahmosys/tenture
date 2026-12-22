@@ -128,7 +128,20 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
         guard let last = history.back(from: current, displays: desktop.displays.map(\.id))
         else { throw TentureError.noEarlierWallpaper }
         destinations = last
-    case .random(let collection):
+    case .next where settings.sorting ?? .random != .random:
+        let sorting = settings.sorting!, files = settings.images()
+        // No folder has such a name, so a random draw never takes this image for its own.
+        let order = "/" + sorting.rawValue
+        let shown = desktop.displays.first.flatMap { current[$0.id] }
+        guard let file = sorting.file(after: shown, in: files), Set(current.values) != [file.path]
+        else { throw TentureError.noDifferentWallpaper }
+        prepared = PreparedImage(from: Files.prepared, collection: order, filling: size)
+        destinations = onEveryDisplay(file)
+        if let next = sorting.file(after: file.path, in: files)?.path {
+            prepareNext = { try? PreparedImage.save(next, collection: order, filling: size, to: Files.prepared) }
+        }
+    case .random, .next:
+        let collection: String? = if case .random(let name) = selection { name } else { nil }
         let files = settings.images(collection: collection)
         prepared = PreparedImage(from: Files.prepared, collection: collection, filling: size)
         guard let file = history.draw(files, collection: collection, current: current, preferring: prepared?.image.path)
@@ -146,8 +159,9 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     }
     if selection != .previous && destinations != current { history.remember(current) }
 
+    let isChosen = if case .set = selection { true } else { false }
     let request = RenderRequest(paths: destinations, effect: effect, seconds: seconds,
-                                layout: options.layout(over: settings.layout))
+                                layout: options.layout(over: settings.layout), isChosen: isChosen)
     if options.dryRun {
         for path in Set(destinations.values) {
             _ = try decodeImage(path, filling: size)
@@ -183,6 +197,21 @@ func executablePath() throws -> String {
     return path
 }
 
+/// Print the interval, the order and the pause of the automatic changes.
+///
+/// - Parameter state: State of the resident, or `nil` when it is not running.
+func showAutoChange(_ state: DesktopState?) throws {
+    let settings = try load(Files.config, fallback: Settings())
+    guard let interval = settings.autoChange, interval != .off else { return print("Automatic changes: off") }
+    print("Automatic changes: every \(interval), \((settings.sorting ?? .random).rawValue)")
+    switch state?.pause {
+    case _ where state == nil: print("Waiting for the resident: run `tenture start`")
+    case .requested: print("Paused")
+    case .chosen: print("Paused on the wallpaper you chose, until the next change")
+    case nil: break
+    }
+}
+
 /// Execute a parsed command.
 func run(_ command: Command) throws {
     switch command {
@@ -208,14 +237,14 @@ func run(_ command: Command) throws {
         try Settings.save(launchAtLogin: isOn, to: Files.config)
         try run(.showLogin)
     case .showAutoChange:
-        guard let seconds = try load(Files.config, fallback: Settings()).autoChangeInterval()
-        else { return print("Automatic changes: off") }
-        print("Automatic changes: every \((seconds / 60).formatted(.number.locale(Locale(identifier: "en_US_POSIX")))) min")
-        if !ResidentClient.isRunning { print("Waiting for the resident: run `tenture start`") }
-    case .setAutoChange(let minutes):
-        try Settings.save(autoChange: minutes, to: Files.config)
-        try ResidentClient()?.reschedule()
+        // Also applies a setting edited by hand.
+        try showAutoChange(ResidentClient()?.slideshow(.refresh))
+    case .setAutoChange(let interval):
+        try Settings.save(autoChange: interval, to: Files.config)
         try run(.showAutoChange)
+    case .slideshow(let action):
+        guard let resident = ResidentClient() else { throw TentureError.residentNeeded }
+        try showAutoChange(resident.slideshow(action))
     case .autostart:
         let settings = try load(Files.config, fallback: Settings())
         guard settings.launchAtLogin == true, settings.mode != .native, !ResidentClient.isRunning else { return }

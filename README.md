@@ -11,7 +11,8 @@ Tenture picks an image from a folder and reveals it on every screen with a trans
 - A history, to go back to earlier wallpapers
 - A picker with thumbnails, driven from the keyboard
 - Two modes: a background process for smooth changes, or the native macOS wallpaper
-- Optional automatic changes, and start at login
+- Optional slideshow, in random or alphabetical order, with pause and resume
+- Optional start at login
 - No third-party dependencies
 
 ## Install
@@ -38,12 +39,13 @@ Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture pr
 ```sh
 tenture random                          # random wallpaper
 tenture random --collection nature      # from one top-level folder
+tenture next                            # following wallpaper, in the order you set
 tenture previous                        # back to the previous wallpaper
 tenture pick                            # choose an image in the picker
 tenture set ~/Pictures/walls/lake.jpg   # show a given file
 ```
 
-These four commands accept:
+These commands accept:
 
 | Option | Effect |
 |---|---|
@@ -62,7 +64,8 @@ Other commands:
 | `tenture list [--collection NAME]` | Images available to `random` and `pick` |
 | `tenture mode [resident\|native]` | Show or change the mode |
 | `tenture login [on\|off]` | Show or change whether the resident starts at login |
-| `tenture auto [MINUTES\|off]` | Show or change the interval of the automatic changes |
+| `tenture auto [INTERVAL\|off]` | Show or change the interval of the automatic changes |
+| `tenture auto pause\|resume\|toggle` | Pause them, or continue |
 | `tenture preview` | Loop over the transitions in a window, until Esc |
 | `tenture demo` | Play the transitions over the desktop, without changing the wallpaper |
 
@@ -111,7 +114,7 @@ A file must contain these four keys. The others are optional:
 - `mode` is `resident` or `native`. Change it with `tenture mode`, which also starts or stops the process. Without it, the resident is used only while it is running.
 - `syncNative`, `true` by default, also updates the macOS wallpaper in resident mode.
 - `launchAtLogin`, `false` by default, starts the resident at login. See [Start at login](#start-at-login).
-- `autoChange`, `0` by default, is the number of minutes between two automatic changes. See [Automatic changes](#automatic-changes).
+- `autoChange`, `"off"` by default, is the time between two automatic changes, and `sorting` their order. See [Automatic changes](#automatic-changes).
 - `scaling`, `anchor` and `background` place the image on the screen. See [Placement](#placement).
 
 A change to this file applies to the next wallpaper change, without restarting anything.
@@ -159,11 +162,17 @@ In resident mode, the process starts by itself at the first change. To have it r
 
 ### Automatic changes
 
-In resident mode, `tenture auto 30` shows a new random wallpaper every 30 minutes, from 1 to 1440, and `tenture auto off` stops it. This saves `autoChange` in the settings.
+In resident mode, `tenture auto 30m` changes the wallpaper every 30 minutes, and `tenture auto off` stops it. The interval goes from `10s` to `7d`, and can be combined, such as `1h30m`. A plain number is in minutes. This saves `autoChange` in the settings.
 
-- The count starts again at each change, including yours, and continues after a restart.
+`sorting` is the order of these changes and of `tenture next`: `random` (default), or `ascending` and `descending` by path.
+
+- `tenture auto pause` keeps the current wallpaper, and `resume` continues with the time that was left. `toggle` does one or the other, which suits a keyboard shortcut.
+- A wallpaper you choose, with `set` or `pick`, stays until you ask for another one with `next`, `random` or `previous`, or until `tenture auto resume`.
+- The count starts again at each change, including yours, and continues after a restart. A pause ends when the process stops.
 - Nothing changes while the displays are asleep. A change that was due comes about 10 seconds after they wake up.
-- If you edit the setting by hand, it applies after the next change. `tenture auto` applies it right away.
+- If you edit the settings by hand, run `tenture auto` to apply the interval right away.
+
+This works like the slideshow of [wpaperd](https://github.com/danyspin97/wpaperd) on Linux, except that the settings apply to all screens.
 
 ## Limits
 

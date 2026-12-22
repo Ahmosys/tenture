@@ -13,13 +13,17 @@ package struct RenderRequest: Codable, Equatable, Sendable {
     package let seconds: Double
     /// Placement of the images on the screens.
     package let layout: Layout
+    /// Whether the user chose this very image, which then pauses the automatic changes.
+    package let isChosen: Bool
 
     /// Create a request.
-    package init(paths: Snapshot, effect: Effect, seconds: Double, layout: Layout = Layout()) {
+    package init(paths: Snapshot, effect: Effect, seconds: Double, layout: Layout = Layout(),
+                 isChosen: Bool = false) {
         self.paths = paths
         self.effect = effect
         self.seconds = seconds
         self.layout = layout
+        self.isChosen = isChosen
     }
 }
 

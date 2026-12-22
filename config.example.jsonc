@@ -29,9 +29,12 @@
   // Resident mode: start at login. Also set by `tenture login on` and `tenture login off`.
   "launchAtLogin": false,
 
-  // Resident mode: minutes between two automatic random changes, from 1 to 1440. 0 turns them off.
-  // Also set by `tenture auto`.
-  "autoChange": 0,
+  // Resident mode: time between two automatic changes, from "10s" to "7d", such as "30m" or "1h30m".
+  // "off" for none. Also set by `tenture auto`.
+  "autoChange": "off",
+
+  // Order of `tenture next` and of the automatic changes: "random", or "ascending" and "descending" by path.
+  "sorting": "random",
 
   // How an image that does not have the shape of the screen is adapted to it.
   //   "fill":    covers the screen and cuts what goes past the edges.

@@ -17,6 +17,8 @@ package enum Transition: String, Codable, Sendable {
 package enum Selection: Equatable {
     /// A random image, optionally from one top-level folder.
     case random(collection: String?)
+    /// The image that follows, in the order of the settings.
+    case next
     /// The wallpapers shown before the current ones.
     case previous
     /// An image chosen in the picker.
@@ -57,19 +59,20 @@ package enum Command: Equatable {
     case showLogin
     case setLogin(Bool)
     case showAutoChange
-    /// Minutes between two automatic changes. 0 turns them off.
-    case setAutoChange(Double)
+    case setAutoChange(Interval)
+    /// Pause or resume the automatic changes.
+    case slideshow(SlideshowAction)
     /// Started by launchd at login. Becomes the resident when the settings allow it.
     case autostart
 
     /// Help text.
     package static let usage = """
-    tenture random [--collection NAME] | previous | pick | set PATH
+    tenture random [--collection NAME] | next | previous | pick | set PATH
             [--transition grow|wipe|slide|fade|random] [--duration 0.1...5] [--dry-run]
             [--scaling fill|fit|stretch] [--anchor center|top|top-left|left|...]
     tenture list [--collection NAME] | current | history | demo | preview
     tenture mode [resident|native] | start | status | stop
-    tenture login [on|off] | auto [MINUTES|off]
+    tenture login [on|off] | auto [30s|10m|1h30m|off|pause|resume|toggle]
     Settings: ~/.config/tenture/config.json
     """
 
@@ -86,6 +89,8 @@ package enum Command: Equatable {
         case "random":
             let (options, collection) = try Self.options(&rest, collection: true)
             self = .change(.random(collection: collection), options)
+        case "next":
+            self = .change(.next, try Self.options(&rest).0)
         case "previous":
             self = .change(.previous, try Self.options(&rest).0)
         case "pick":
@@ -124,10 +129,9 @@ package enum Command: Equatable {
         case "auto":
             switch rest.popFirst() {
             case nil: self = .showAutoChange
-            case "off": self = .setAutoChange(0)
             case let value?:
-                guard let minutes = Double(value) else { throw .usage }
-                self = .setAutoChange(try validInterval(minutes))
+                if value != "refresh", let action = SlideshowAction(rawValue: value) { self = .slideshow(action) }
+                else { self = .setAutoChange(try Interval(value)) }
             }
         case "autostart": self = .autostart
         case "status": self = .showMode
@@ -193,10 +197,4 @@ package enum Command: Equatable {
 package func validDuration(_ seconds: Double) throws(TentureError) -> Double {
     guard (0.1...5).contains(seconds) else { throw .invalidDuration(seconds) }
     return seconds
-}
-
-/// Return the interval, or throw when it is outside 1 minute to 1 day.
-package func validInterval(_ minutes: Double) throws(TentureError) -> Double {
-    guard (1...1440).contains(minutes) else { throw .invalidInterval(minutes) }
-    return minutes
 }

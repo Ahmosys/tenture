@@ -33,7 +33,7 @@ private final class Desktop {
 
     /// Displays and wallpapers, as the CLI needs them. macOS answers for a display without a stage image.
     var state: DesktopState {
-        var state = DesktopState(displays: stages.map { Display($0.screen) }, paths: paths)
+        var state = DesktopState(displays: stages.map { Display($0.screen) }, paths: paths, pause: AutoChange.shared.pause)
         for stage in stages where paths[stage.screen.displayID] == nil {
             state.paths[stage.screen.displayID] = nativeWallpaper(of: stage.screen)
         }
@@ -87,7 +87,7 @@ private final class Desktop {
                          image: { images[request.paths[$0.screen.displayID]!]! }) {
             done()
             self.scheduleNativeSync()
-            AutoChange.shared.schedule(after: .now)
+            AutoChange.shared.changed(isChosen: request.isChosen)
             self.discard(replaced)
         }
         for stage in stages where !stage.window.isVisible { stage.window.orderFrontRegardless() }
@@ -161,9 +161,13 @@ private nonisolated func reply(to id: Int32, _ payload: UnsafeRawBufferPointer) 
     switch ResidentMessage(rawValue: id) {
     case .state:
         return ResidentReply(state: onMain { Desktop.shared.state })
-    case .reschedule:
-        onMain { AutoChange.shared.schedule() }
-        return ResidentReply()
+    case .slideshow:
+        guard let action = SlideshowAction(rawValue: String(decoding: payload, as: UTF8.self))
+        else { return ResidentReply(error: "Unknown action") }
+        return ResidentReply(state: onMain {
+            AutoChange.shared.perform(action)
+            return Desktop.shared.state
+        })
     case .stop:
         log.notice("Stopping")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { exit(0) }
@@ -216,7 +220,7 @@ func serve() throws -> Never {
     }
     // The history is written at each change, so its date survives a restart.
     let lastChange = try? FileManager.default.attributesOfItem(atPath: Files.residentHistory.path)[.modificationDate] as? Date
-    AutoChange.shared.schedule(after: lastChange ?? .now)
+    AutoChange.shared.start(lastChange: lastChange ?? .now)
     CFMessagePortSetDispatchQueue(port, requests)
     log.notice("Started")
     withExtendedLifetime(port) { NSApplication.shared.run() }

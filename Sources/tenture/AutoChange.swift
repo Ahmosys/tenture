@@ -4,7 +4,7 @@ import TentureCore
 
 /// Changes the wallpaper of the resident at a regular interval.
 ///
-/// Each change runs `tenture random` in its own process, like a keyboard shortcut would. It takes the change
+/// Each change runs `tenture next` in its own process, like a keyboard shortcut would. It takes the change
 /// lock, updates the history, and keeps the image decoder out of the resident.
 final class AutoChange {
     /// The only instance: a resident has a single timer.
@@ -13,24 +13,36 @@ final class AutoChange {
     private let log = Logger(subsystem: "local.tenture", category: "auto")
     /// Shortest wait. A change that is starting the resident, or displays waking up, need time to finish.
     private let grace = 10.0
-    /// Last wallpaper change, by the user or by the timer.
-    private var last = Date.now
+    private var clock = SlideshowClock(lastChange: .now)
     /// Wait before the next change.
     private var timer: Task<Void, Never>?
 
-    /// Read the interval and wait for the next change, replacing the current wait.
+    /// Current pause, if any.
+    var pause: SlideshowClock.Pause? { clock.pause }
+
+    /// Start waiting when the resident starts.
     ///
-    /// - Parameter change: Date of a new wallpaper change, or `nil` to count from the last known one.
-    func schedule(after change: Date? = nil) {
-        cancel()
-        if let change { last = min(change, .now) }
-        guard let interval = interval() else { return }
-        let delay = max(grace, last.addingTimeInterval(interval).timeIntervalSinceNow)
-        timer = Task {
-            // The tolerance lets macOS group this wake-up with others.
-            try? await Task.sleep(for: .seconds(delay), tolerance: .seconds(min(30, interval / 20)))
-            if !Task.isCancelled { fire() }
+    /// - Parameter lastChange: Date of the last change, made by an earlier process.
+    func start(lastChange: Date) {
+        clock = SlideshowClock(lastChange: lastChange)
+        schedule()
+    }
+
+    /// Count again from a change that just ended.
+    func changed(isChosen: Bool) {
+        clock.changed(at: .now, isChosen: isChosen)
+        schedule()
+    }
+
+    /// Apply a request of the CLI.
+    func perform(_ action: SlideshowAction) {
+        switch action {
+        case .refresh: break
+        case .pause: clock.pause(at: .now)
+        case .resume: clock.resume(at: .now)
+        case .toggle: if clock.pause == nil { clock.pause(at: .now) } else { clock.resume(at: .now) }
         }
+        schedule()
     }
 
     /// Stop waiting.
@@ -39,15 +51,27 @@ final class AutoChange {
         timer = nil
     }
 
-    /// Seconds between two changes, or `nil` when they are off.
-    private func interval() -> TimeInterval? {
+    /// Read the interval and wait for the next change, replacing the current wait.
+    func schedule() {
+        cancel()
+        let interval = interval()
+        guard let delay = clock.delay(interval, at: .now) else { return }
+        timer = Task {
+            // The tolerance lets macOS group this wake-up with others.
+            try? await Task.sleep(for: .seconds(max(grace, delay)), tolerance: .seconds(min(30, Double(interval.seconds) / 20)))
+            if !Task.isCancelled { fire() }
+        }
+    }
+
+    /// Interval of the settings, or `.off` when they cannot be read.
+    private func interval() -> Interval {
         do {
             // Read each time, so that editing the settings needs no restart.
             let settings = try load(Files.config, fallback: Settings())
-            return settings.mode == .native ? nil : try settings.autoChangeInterval()
+            return settings.mode == .native ? .off : settings.autoChange ?? .off
         } catch {
             log.error("Automatic changes are off: \(error.localizedDescription, privacy: .public)")
-            return nil
+            return .off
         }
     }
 
@@ -55,13 +79,13 @@ final class AutoChange {
     private func fire() {
         // Waking the displays schedules the change again.
         let isVisible = NSScreen.screens.contains { CGDisplayIsAsleep(CGDirectDisplayID($0.displayID) ?? 0) == 0 }
-        guard interval() != nil, isVisible else { return }
+        guard interval() != .off, isVisible else { return }
         // A successful change does this too. After a failure, the next attempt waits for a whole interval.
-        schedule(after: .now)
+        changed(isChosen: false)
         do {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: try executablePath())
-            process.arguments = ["random"]
+            process.arguments = ["next"]
             process.terminationHandler = { [log] process in
                 if process.terminationStatus != 0 { log.error("Automatic change failed (\(process.terminationStatus))") }
             }

@@ -98,7 +98,7 @@ Two different images use more memory than a shared one, and each listed screen k
 
 `tenture login on` saves `launchAtLogin` and adds an agent for launchd, the process manager of macOS. The resident then starts at each login. Nothing starts in native mode.
 
-- If you edit the setting by hand, `false` applies from the next login, and `true` after the next wallpaper change.
+- If you edit the setting by hand, `false` applies from the next login, and `true` once you have changed the wallpaper with a command. The slideshow does not count.
 - macOS can list Tenture in System Settings, under Login Items. Blocking it there wins over the setting.
 - If you move the executable, run `tenture login on` again.
 

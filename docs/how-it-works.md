@@ -92,7 +92,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 |---|---|
 | A command | `Command`, then `run` in `main`. Document it in the README |
 | A setting | `Settings`, its `init(from:)` included, `config.example.jsonc`, and `config.schema.json`. Document it in the README |
-| A transition | `Effect` and `Transition` in `Command`, then `Stage`. Document it in the README |
+| A transition | `Effect`, `Transition` and the help text in `Command`, then `Stage`, `config.example.jsonc` and `config.schema.json`. Document it in the README |
 | A message to the resident | `ResidentMessage` in `ResidentClient`, then `reply` in `ResidentServer` |
 
 Each fact has one home: commands and settings in the README, behavior in the [guide](guide.md), internals here.
@@ -103,7 +103,7 @@ Each fact has one home: commands and settings in the README, behavior in the [gu
 swift test                      # unit tests, never touch the desktop
 ```
 
-The end-to-end test animates the real desktop, then restores your settings. It needs a release build, a settings file and native mode:
+The end-to-end tests animate the real desktop. They need a release build and a stopped resident, and use a temporary home folder instead of your settings and history:
 
 ```sh
 tenture stop
@@ -112,6 +112,8 @@ sh Tests/ResidentTests.sh       # about 20 seconds, does not touch the macOS wal
 sh Tests/NativeTests.sh         # changes the macOS wallpaper, then puts it back
 tenture start
 ```
+
+The native test restores the image of each display, in the active Space and with the default placement. It refuses to start with a dynamic wallpaper, which it could not restore.
 
 ## Benchmarks
 

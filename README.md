@@ -17,11 +17,13 @@ Tenture picks an image from a folder and reveals it on your screens with a trans
 
 ## Install
 
-Requires macOS 14 or later and a Swift 6.2 toolchain. The Xcode Command Line Tools are enough.
+Tenture targets macOS 14 or later, and is tested on macOS 27. Building it requires Swift 6.2 or later, which comes with Xcode 26 and needs macOS 15.6. The Command Line Tools are enough: `xcode-select --install`.
 
-1. Build Tenture, from its folder:
+1. Download and build Tenture, in a folder that you will keep:
 
    ```sh
+   git clone https://github.com/Ahmosys/tenture.git
+   cd tenture
    swift build -c release
    ```
 
@@ -49,7 +51,15 @@ Requires macOS 14 or later and a Swift 6.2 toolchain. The Xcode Command Line Too
 
 Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture previous` and `tenture pick` to keys with the launcher or hotkey app of your choice.
 
-**To update**, run `tenture stop`, build again, then run `tenture start`.
+**To update**, run `tenture stop`, `git pull`, build again, then run `tenture start`.
+
+**To uninstall**, stop Tenture and remove its login agent, then delete its files, your script and the folder of the repository:
+
+```sh
+tenture login off
+tenture stop
+rm -r ~/.config/tenture ~/Library/Application\ Support/Tenture ~/Library/Caches/Tenture
+```
 
 ## Commands
 
@@ -85,6 +95,7 @@ Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture pr
 | `tenture list` | Images of the library. Accepts `--collection NAME` |
 | `tenture preview` | Loop over the transitions in a window, until Esc |
 | `tenture demo` | Play the transitions over the desktop, without changing the wallpaper |
+| `tenture help`, `version` | List the commands, or show the version |
 
 ## Settings
 
@@ -95,7 +106,6 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 | `directory` | `"~/Pictures/walls"` | Folder of the wallpapers, with its subfolders |
 | `exclude` | `[]` | Top-level folders to ignore |
 | `transition` | `"random"` | Transition of a change |
-| `tenture help`, `version` | List the commands, or show the version |
 | `duration` | `1.1` | Length of the transition, in seconds |
 | `mode` | not set | `"resident"` or `"native"` |
 | `syncNative` | `true` | Also update the macOS wallpaper in resident mode |
@@ -109,7 +119,7 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 
 With the `$schema` line of the example, editors such as VS Code and Zed explain each key, suggest its values and point out mistakes. It reads [config.schema.json](config.schema.json), linked during the installation.
 
-Every key is optional. An edit applies as soon as the file is saved, without restarting anything: at once for the slideshow, and from the next change for the rest. After a [mistake](docs/guide.md#mistakes-in-the-settings), the last valid settings still apply.
+Every key is optional. An edit applies as soon as the file is saved, without restarting anything: at once for the slideshow, and from the next change for the rest. Only `launchAtLogin` [can wait longer](docs/guide.md#start-at-login). After a [mistake](docs/guide.md#mistakes-in-the-settings), the last valid settings still apply.
 
 ## Limits
 

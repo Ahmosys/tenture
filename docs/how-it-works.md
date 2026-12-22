@@ -48,6 +48,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `Settings`, `JSONText` | Read the settings, and edit one key without losing the comments |
 | `SettingsCheck` | Explains the mistakes in the settings |
 | `History` | Earlier wallpapers, dates of the last changes, and random draws without repeats |
+| `NextImages` | Images of `random` and `next` for each group, and those to prepare |
 | `Slideshow` | Order, interval, clocks and pauses of the automatic changes |
 | `Displays` | Description of a screen, choice of `--display`, and groups of screens |
 | `Layout` | Placement of an image on a screen |

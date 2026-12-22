@@ -30,7 +30,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
         case .cannotDecode(let path): "Cannot decode \(path)"
         case .invalidDuration(let value): "Duration \(value) is outside 0.1...5 seconds"
         case .invalidInterval(let value): "\"\(value)\" is not an interval from 10s to 7d, such as 30s, 10m or 1h30m"
-        case .noDifferentWallpaper: "No different wallpaper available in this collection"
+        case .noDifferentWallpaper: "No different wallpaper available"
         case .noEarlierWallpaper: "No earlier wallpaper available"
         case .noDisplay: "No desktop session available"
         case .unknownDisplay(let name, let connected):

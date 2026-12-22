@@ -18,7 +18,7 @@ struct FileVersion: Codable, Equatable {
     }
 }
 
-/// The next random wallpaper, drawn and decoded in advance.
+/// The next wallpaper of a group, chosen and decoded in advance.
 ///
 /// Decoding is the slowest part of a change. It runs during the animation of the previous one, and the
 /// pixels wait on disk so that they use no memory in between.

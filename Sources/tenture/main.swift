@@ -143,45 +143,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     var history = try load(historyFile, fallback: History())
 
     var destinations = Snapshot()
-    /// Images decoded in advance, by path, with the displays they are large enough for.
-    var prepared = [String: (image: DecodedImage, displays: Set<String>)]()
-    /// Work that decodes the images of the next change.
-    var preparations = [@Sendable () -> Void]()
-
-    /// Choose the next image of a group, and the one to prepare for its following change.
-    ///
-    /// - Parameters:
-    ///   - collection: Collection given by the user. `nil` uses the folder of the group.
-    ///   - sorting: Order in which the images are drawn.
-    /// - Returns: `false` when the group has no other image to show.
-    func advance(_ group: DisplayGroup, collection: String?, sorting: Sorting) -> Bool {
-        let targets = targets.filter { group.ids.contains($0.id) }
-        let files = group.settings.images(collection: collection), size = pixelSize(group.displays)
-        // No folder has such a name, so a random draw never takes a sorted image for its own.
-        let source = sorting == .random ? collection ?? group.collection : "/" + sorting.rawValue
-        let cache = PreparedImage.file(for: group, in: Files.caches)
-        let ready = PreparedImage(from: cache, collection: source, filling: size)?.image
-        let displayed = current.merging(destinations) { $1 }
-
-        let file: URL?, next: String?
-        if sorting == .random {
-            file = history.draw(files, collection: source, current: displayed, preferring: ready?.path)
-            // Drawn on a copy: the real draw happens at the next change, which can still refuse this image.
-            var upcoming = history
-            next = file.flatMap { file in
-                let after = displayed.merging(targets.map { ($0.id, file.path) }) { $1 }
-                return upcoming.draw(files, collection: source, current: after)?.path
-            }
-        } else {
-            file = sorting.file(after: targets.first.flatMap { current[$0.id] }, in: files)
-            next = sorting.file(after: file?.path, in: files)?.path
-        }
-        guard let file, targets.contains(where: { current[$0.id] != file.path }) else { return false }
-        for target in targets { destinations[target.id] = file.path }
-        if let ready, ready.path == file.path { prepared[file.path] = (ready, group.ids) }
-        if let next { preparations.append { try? PreparedImage.save(next, collection: source, filling: size, to: cache) } }
-        return true
-    }
+    var images = NextImages(for: targets, current: current, caches: Files.caches)
 
     switch selection {
     case .previous:
@@ -197,13 +159,15 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     case .random(let collection?):
         // A folder of the library, for all the displays together.
         let group = DisplayGroup(shared: desktop.displays, settings: settings)
-        guard advance(group, collection: collection, sorting: .random) else { throw TentureError.noDifferentWallpaper }
+        images.choose(for: group, collection: collection, sorting: .random, history: &history)
+        try images.validate()
+        destinations = images.destinations
     case .random(nil), .next:
-        // A group without another image keeps its own, and the others still change.
         for group in groups where targets.contains(where: { group.ids.contains($0.id) }) {
-            _ = advance(group, collection: nil, sorting: selection == .next ? group.settings.sorting ?? .random : .random)
+            images.choose(for: group, sorting: selection == .next ? group.settings.sorting ?? .random : .random, history: &history)
         }
-        guard !destinations.isEmpty else { throw TentureError.noDifferentWallpaper }
+        try images.validate()
+        destinations = images.destinations
     case .set(let file):
         for target in targets { destinations[target.id] = file.path }
     case .pick:
@@ -225,15 +189,14 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
         return
     }
     if let resident {
-        let images = try Set(destinations.values).map { path in
+        let decoded = try Set(destinations.values).map { path in
             let displays = displays(showing: path)
-            if let ready = prepared[path], ready.displays.isSuperset(of: displays.map(\.id)) { return ready.image }
-            return try DecodedImage(path, filling: pixelSize(displays))
+            return try images.image(path, for: displays) ?? DecodedImage(path, filling: pixelSize(displays))
         }
         // The animation leaves this process idle for long enough to decode the next images.
         let preparation = DispatchGroup()
-        for work in preparations { DispatchQueue.global(qos: .userInitiated).async(group: preparation, execute: work) }
-        try resident.render(request, images: images)
+        for work in images.preparations { DispatchQueue.global(qos: .userInitiated).async(group: preparation) { work.run() } }
+        try resident.render(request, images: decoded)
         history.markChanged(destinations.keys, at: .now)
         try save(history, to: historyFile)
         print("Completed \(effect.rawValue) on \(destinations.count) display(s) in resident mode")

@@ -86,7 +86,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | To add | Edit |
 |---|---|
 | A command | `Command`, then `run` in `main`. Document it in the README |
-| A setting | `Settings`, its `init(from:)` included, and `config.example.jsonc`. Document it in the README |
+| A setting | `Settings`, its `init(from:)` included, `config.example.jsonc`, and `config.schema.json`. Document it in the README |
 | A transition | `Effect` and `Transition` in `Command`, then `Stage`. Document it in the README |
 | A message to the resident | `ResidentMessage` in `ResidentClient`, then `reply` in `ResidentServer` |
 

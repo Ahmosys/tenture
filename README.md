@@ -37,6 +37,7 @@ Requires macOS 14 or later and a Swift 6.2 toolchain. The Xcode Command Line Too
    ```sh
    mkdir -p ~/.config/tenture
    cp -n config.example.jsonc ~/.config/tenture/config.json
+   ln -s "$PWD/config.schema.json" ~/.config/tenture/
    ```
 
 4. Start the background process, now and at each login:
@@ -103,6 +104,8 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 | `anchor` | `"center"` | Part of the image that `fill` keeps |
 | `background` | `"#000000"` | Color of the bars with `fit` |
 | `displays` | `{}` | `directory`, `autoChange` and `sorting` of [a single screen](docs/guide.md#a-slideshow-for-each-screen) |
+
+With the `$schema` line of the example, editors such as VS Code and Zed explain each key, suggest its values and point out mistakes. It reads [config.schema.json](config.schema.json), linked during the installation.
 
 Every key is optional. An edit applies to the next change, without restarting anything.
 

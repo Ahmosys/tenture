@@ -1,7 +1,7 @@
 import Foundation
 
 /// Who draws the wallpaper: macOS, or the background process of Tenture.
-package enum WallpaperMode: String, Codable, Sendable { case native, resident }
+package enum WallpaperMode: String, CaseIterable, Codable, Sendable { case native, resident }
 
 /// Settings of one display. `nil` uses the general ones.
 package struct DisplaySettings: Codable, Equatable {

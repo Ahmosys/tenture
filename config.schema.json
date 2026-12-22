@@ -1,0 +1,184 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Tenture settings",
+  "description": "Settings of Tenture, in ~/.config/tenture/config.json. Every key is optional.",
+  "type": "object",
+  "allowComments": true,
+  "allowTrailingCommas": true,
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "Location of this schema, for the editor. Tenture ignores it.",
+      "type": "string"
+    },
+    "directory": {
+      "description": "Folder of the wallpapers, searched with its subfolders. \"~\" is your home folder. Formats: JPEG, PNG, HEIC and WebP.",
+      "type": "string",
+      "minLength": 1,
+      "default": "~/Pictures/walls"
+    },
+    "exclude": {
+      "description": "Top-level folders of \"directory\" to ignore. The set command can still use them.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true,
+      "default": []
+    },
+    "transition": {
+      "description": "Animation of a change.",
+      "type": "string",
+      "enum": [
+        "random",
+        "grow",
+        "wipe",
+        "slide",
+        "fade"
+      ],
+      "enumDescriptions": [
+        "A different one at each change.",
+        "A circle that opens from the pointer.",
+        "The new image is uncovered from one side to the other.",
+        "The new image pushes in from the side.",
+        "The new image appears gradually."
+      ],
+      "default": "random"
+    },
+    "duration": {
+      "description": "Length of the animation in seconds, from 0.1 to 5.",
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 5,
+      "default": 1.1
+    },
+    "mode": {
+      "description": "Who draws the wallpaper. Without this key, the resident is used only while it is running. Also set by: tenture mode",
+      "type": "string",
+      "enum": [
+        "resident",
+        "native"
+      ],
+      "enumDescriptions": [
+        "A background process, for smooth animations.",
+        "macOS itself, with no process left running."
+      ]
+    },
+    "syncNative": {
+      "description": "Resident mode: also update the macOS wallpaper, hidden below. The login screen and some screenshot tools show that one.",
+      "type": "boolean",
+      "default": true
+    },
+    "launchAtLogin": {
+      "description": "Resident mode: start at login. Prefer the command, which also installs the login agent: tenture login on",
+      "type": "boolean",
+      "default": false
+    },
+    "autoChange": {
+      "description": "Resident mode: time between two automatic changes, from \"10s\" to \"7d\", such as \"30m\" or \"1h30m\". A plain number is in minutes. \"off\" for none. Also set by: tenture auto",
+      "$ref": "#/definitions/interval",
+      "default": "off"
+    },
+    "sorting": {
+      "description": "Order of the next command and of the automatic changes.",
+      "type": "string",
+      "enum": [
+        "random",
+        "ascending",
+        "descending"
+      ],
+      "enumDescriptions": [
+        "Each image once, in random order, before any comes back.",
+        "By path, from A to Z.",
+        "By path, from Z to A."
+      ],
+      "default": "random"
+    },
+    "scaling": {
+      "description": "How an image that does not have the shape of the screen is adapted to it.",
+      "type": "string",
+      "enum": [
+        "fill",
+        "fit",
+        "stretch"
+      ],
+      "enumDescriptions": [
+        "Covers the screen and cuts what goes past the edges.",
+        "Shows the whole image, with bars of the background color.",
+        "Covers the screen by changing the proportions of the image."
+      ],
+      "default": "fill"
+    },
+    "anchor": {
+      "description": "Part of the image that \"fill\" keeps. Resident mode only: macOS always keeps the center.",
+      "type": "string",
+      "enum": [
+        "center",
+        "top",
+        "bottom",
+        "left",
+        "right",
+        "top-left",
+        "top-right",
+        "bottom-left",
+        "bottom-right"
+      ],
+      "default": "center"
+    },
+    "background": {
+      "description": "Color of the bars with \"fit\", as #rrggbb.",
+      "type": "string",
+      "format": "color-hex",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "patternErrorMessage": "Write a color as #rrggbb.",
+      "default": "#000000"
+    },
+    "displays": {
+      "description": "Displays with their own slideshow. The key designates a display by its name, a part of it, or its ID: see tenture current",
+      "type": "object",
+      "default": {},
+      "additionalProperties": {
+        "description": "Slideshow of this display. Keys left out use the general settings.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "directory": {
+            "description": "Folder of the wallpapers of this display. \"~\" is your home folder.",
+            "type": "string",
+            "minLength": 1
+          },
+          "autoChange": {
+            "description": "Time between two automatic changes of this display, such as \"30m\", or \"off\" for none.",
+            "$ref": "#/definitions/interval"
+          },
+          "sorting": {
+            "description": "Order of the wallpapers of this display.",
+            "type": "string",
+            "enum": [
+              "random",
+              "ascending",
+              "descending"
+            ],
+            "enumDescriptions": [
+              "Each image once, in random order, before any comes back.",
+              "By path, from A to Z.",
+              "By path, from Z to A."
+            ]
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "interval": {
+      "type": [
+        "string",
+        "number"
+      ],
+      "minimum": 0,
+      "maximum": 10080,
+      "pattern": "^(off|\\d+(\\.\\d+)?|( *\\d+ *[dhms])+ *)$",
+      "patternErrorMessage": "Write an interval from 10s to 7d, such as \"30s\", \"10m\" or \"1h30m\", or \"off\"."
+    }
+  }
+}

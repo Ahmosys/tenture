@@ -4,7 +4,7 @@ import Foundation
 package enum Effect: String, CaseIterable, Codable, Sendable { case grow, wipe, slide, fade }
 
 /// An effect, or a random one chosen at each change.
-package enum Transition: String, Codable, Sendable {
+package enum Transition: String, CaseIterable, Codable, Sendable {
     case random, grow, wipe, slide, fade
 
     /// Return the effect to play.

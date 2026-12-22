@@ -1,7 +1,7 @@
 import Foundation
 
 /// Order in which `next` and the automatic changes go through the library.
-package enum Sorting: String, Codable, Sendable {
+package enum Sorting: String, CaseIterable, Codable, Sendable {
     /// Random draws, each image once before any repeats.
     case random
     /// By path, from A to Z.

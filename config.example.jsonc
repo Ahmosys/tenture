@@ -1,6 +1,9 @@
 // Example settings for Tenture, with the default values.
 // Copy this file to ~/.config/tenture/config.json. Comments are allowed there too, and every key is optional.
 {
+  // Lets VS Code and Zed explain each key and point out mistakes. Tenture ignores it.
+  "$schema": "./config.schema.json",
+
   // Folder of the wallpapers, searched with its subfolders. "~" is your home folder.
   // Formats: JPEG, PNG, HEIC and WebP.
   "directory": "~/Pictures/walls",

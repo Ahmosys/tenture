@@ -270,6 +270,8 @@ func run(_ command: Command) throws {
     switch command {
     case .help:
         print(Command.usage)
+    case .version:
+        print("tenture \(Command.versionNumber)")
     case .showMode:
         print(ResidentClient.isRunning ? "Resident active" : "Native")
     case .setMode(let mode):

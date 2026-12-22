@@ -60,7 +60,7 @@ extension ChangeOptions {
 package enum Command: Equatable {
     case change(Selection, ChangeOptions)
     case list(collection: String?)
-    case current, history, demo, preview, serve, help
+    case current, history, demo, preview, serve, help, version
     /// Look for mistakes in the settings.
     case check
     case showMode
@@ -76,6 +76,9 @@ package enum Command: Equatable {
     /// Started by launchd at login. Becomes the resident when the settings allow it.
     case autostart
 
+    /// Version of Tenture, for `--version`.
+    package static let versionNumber = "0.1.0"
+
     /// Help text.
     package static let usage = """
     tenture random [--collection NAME] | next | previous | pick | set PATH
@@ -86,12 +89,14 @@ package enum Command: Equatable {
     tenture mode [resident|native] | start | status | stop
     tenture login [on|off] | auto [30s|10m|1h30m|off]
     tenture auto pause|resume|toggle [--display cursor|NAME|ID]
+    tenture help | version
     Settings: ~/.config/tenture/config.json
     """
 
     /// Parse the arguments that follow the executable name. No argument means `preview`.
     ///
-    /// - Throws: `TentureError.usage` for an unknown command or option, `.invalidDuration` for a duration out of range.
+    /// - Throws: `TentureError.usage` for an unknown command or option, `.invalidDuration` or `.invalidInterval` for a
+    ///   value out of range.
     package init(arguments: [String]) throws(TentureError) {
         var rest = arguments[...]
         let name = rest.popFirst() ?? "preview"
@@ -99,6 +104,7 @@ package enum Command: Equatable {
         case "help", "-h", "--help":
             self = .help
             return
+        case "version", "--version": self = .version
         case "random":
             let (options, collection) = try Self.options(&rest, collection: true)
             self = .change(.random(collection: collection), options)

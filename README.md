@@ -95,6 +95,7 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 | `directory` | `"~/Pictures/walls"` | Folder of the wallpapers, with its subfolders |
 | `exclude` | `[]` | Top-level folders to ignore |
 | `transition` | `"random"` | Transition of a change |
+| `tenture help`, `version` | List the commands, or show the version |
 | `duration` | `1.1` | Length of the transition, in seconds |
 | `mode` | not set | `"resident"` or `"native"` |
 | `syncNative` | `true` | Also update the macOS wallpaper in resident mode |

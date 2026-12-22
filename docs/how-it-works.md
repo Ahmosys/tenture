@@ -108,7 +108,8 @@ The end-to-end test animates the real desktop, then restores your settings. It n
 ```sh
 tenture stop
 swift build -c release
-sh Tests/ResidentTests.sh
+sh Tests/ResidentTests.sh       # about 20 seconds, does not touch the macOS wallpaper
+sh Tests/NativeTests.sh         # changes the macOS wallpaper, then puts it back
 tenture start
 ```
 

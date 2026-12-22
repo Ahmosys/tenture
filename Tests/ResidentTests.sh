@@ -1,31 +1,76 @@
 #!/bin/sh
 # End-to-end check of the resident mode on the real desktop.
-# Needs a release build and native mode. Restores config.json on exit.
+#
+#     sh Tests/ResidentTests.sh [EXECUTABLE]
+#
+# Needs `tenture stop` first. Works in a temporary home folder: your settings, history and macOS wallpaper
+# are not used.
 set -eu
-tenture=.build/release/tenture
-test "$("$tenture" status)" = Native
+tenture=${1:-.build/release/tenture}
+picture=$(cd "$(dirname "$0")/.." && pwd)/docs/picker.png
+if [ "$("$tenture" status)" != Native ]; then echo 'Run `tenture stop` first' >&2; exit 1; fi
+
+home=$(cd "$(mktemp -d)" && pwd -P)
+export CFFIXED_USER_HOME="$home"
+finish() {
+    code=$?
+    trap - EXIT
+    "$tenture" stop > /dev/null || true
+    rm -rf "$home"
+    [ "$code" -eq 0 ] || echo "Resident test failed" >&2
+    exit "$code"
+}
+trap finish EXIT
+trap 'exit 1' INT TERM
+
+config="$home/.config/tenture/config.json"
+mkdir -p "$home/.config/tenture" "$home/common" "$home/own"
+for name in common/a common/b common/c own/x own/y; do cp "$picture" "$home/$name.png"; done
+# Write the settings. The argument is added to them.
+settings() {
+    echo "{ \"directory\": \"$home/common\", \"mode\": \"resident\", \"syncNative\": false, \"duration\": 0.3${1:-} }" > "$config"
+}
+# Print the wallpaper of the first display, then those of the others.
+first() { "$tenture" current | sed -n '1s/.*: \//\//p'; }
+others() { "$tenture" current | sed -n '2,$s/.*: \//\//p'; }
+
+echo "- Start, change and go back"
+settings
+"$tenture" start | grep -x 'Resident active'
+"$tenture" set "$home/common/a.png" | grep 'in resident mode'
 before=$("$tenture" current)
-history=$("$tenture" history)
-config="$HOME/.config/tenture/config.json"
-saved=$(mktemp)
-cp "$config" "$saved"
-trap '"$tenture" stop; cp "$saved" "$config"; rm "$saved"' EXIT
-"$tenture" mode resident
-grep -Eq '^ *"mode" ?: "resident"' "$config"
-test "$("$tenture" status)" = 'Resident active'
-"$tenture" random --transition wipe | grep 'in resident mode'
+"$tenture" random --transition wipe | grep 'Completed wipe'
 test "$("$tenture" current)" != "$before"
-"$tenture" previous --transition grow | grep 'in resident mode'
+"$tenture" previous --transition grow | grep 'Completed grow'
 test "$("$tenture" current)" = "$before"
-# A single display changes, then goes back. Its name is read from the only line that differs.
-"$tenture" random --display cursor | grep 'on 1 display(s) in resident mode'
-changed=$("$tenture" current | grep -vxF "$before")
-test "$(echo "$changed" | wc -l)" -eq 1
-"$tenture" previous --display "${changed%%: /*}" | grep 'on 1 display(s) in resident mode'
+
+echo "- A single display"
+name=$("$tenture" current | sed -n '1s/: \/.*//p')
+"$tenture" random --display "$name" | grep 'on 1 display(s)'
+test "$(first)" != "$home/common/a.png"
+test -z "$(others | grep -vxF "$home/common/a.png")"
+"$tenture" previous --display "$name" | grep 'on 1 display(s)'
 test "$("$tenture" current)" = "$before"
-"$tenture" mode native
-grep -Eq '^ *"mode" ?: "native"' "$config"
-test "$("$tenture" status)" = Native
-test "$("$tenture" current)" = "$before"
-test "$("$tenture" history)" = "$history"
-echo "Resident smoke test passed"
+
+echo "- A display with its own folder, order and interval"
+settings ", \"displays\": { \"$name\": { \"directory\": \"$home/own\", \"sorting\": \"ascending\", \"autoChange\": \"10s\" } }"
+"$tenture" next | grep Completed
+test "$(first)" = "$home/own/x.png"
+test -z "$(others | grep -v "^$home/common/")"
+"$tenture" auto | grep "$name: every 10s, ascending"
+shared=$(others)
+sleep 14
+test "$(first)" = "$home/own/y.png"
+test "$(others)" = "$shared"
+
+echo "- A mistake in the settings"
+settings ', "sorting": "asc"'
+"$tenture" next 2>&1 | grep 'The last valid settings apply'
+if "$tenture" check 2> /dev/null; then false; fi
+settings
+"$tenture" check | grep 'The settings are valid'
+
+echo "- Stop"
+"$tenture" stop | grep -x Native
+grep -q '"mode": "native"' "$config"
+echo "Resident test passed"

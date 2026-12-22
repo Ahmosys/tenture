@@ -17,3 +17,18 @@ Follow the [installation](README.md#install), then read [How it works](docs/how-
 Use English and [Conventional Commits](https://www.conventionalcommits.org), such as `fix: keep the pause after a restart`, with one logical change per commit.
 
 If you work with a coding agent, [AGENTS.md](AGENTS.md) tells it how to try a change without touching your own setup.
+
+## Versions
+
+Tenture follows [Semantic Versioning](https://semver.org). The version covers what users rely on: the commands and their options, the exit statuses, and the settings. The text that the commands print, the files in `~/Library` and the Swift code can change at any time.
+
+The type of the commits decides the next version:
+
+| Commit | Before 1.0 | From 1.0 |
+|---|---|---|
+| `feat!:`, `fix!:` or any other type with `!`: something that worked must be changed by the user | 0.**2**.0 | **2**.0.0 |
+| `feat:` | 0.**2**.0 | 1.**1**.0 |
+| `fix:`, `perf:` | 0.1.**1** | 1.0.**1** |
+| Other types | No release | No release |
+
+For example, a renamed setting or a removed option is a breaking change. A new setting whose default keeps the current behavior is not.

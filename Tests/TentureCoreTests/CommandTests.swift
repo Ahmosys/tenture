@@ -48,6 +48,10 @@ struct CommandTests {
         #expect(throws: TentureError.invalidInterval(value)) { try Command(arguments: ["auto", value]) }
     }
 
+    @Test func `the version follows Semantic Versioning`() {
+        #expect(Command.versionNumber.wholeMatch(of: /(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)/) != nil)
+    }
+
     @Test(arguments: ["0", "6", "nan"])
     func `duration must stay in range`(value: String) {
         #expect(throws: TentureError.self) { try Command(arguments: ["random", "--duration", value]) }

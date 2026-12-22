@@ -19,12 +19,20 @@ package struct Settings: Codable {
     package var syncNative: Bool?
     /// Whether the resident starts when the user logs in. `nil` means no.
     package var launchAtLogin: Bool?
+    /// Minutes between two automatic changes of the resident. `nil` and 0 mean never.
+    package var autoChange: Double?
 
     /// Create the default settings.
     package init() {}
 
     /// Wallpaper folder as a URL.
     package var root: URL { URL(fileURLWithPath: (directory as NSString).expandingTildeInPath) }
+
+    /// Return the seconds between two automatic changes, or `nil` when they are off.
+    package func autoChangeInterval() throws(TentureError) -> TimeInterval? {
+        guard let autoChange, autoChange != 0 else { return nil }
+        return try validInterval(autoChange) * 60
+    }
 
     /// List the images of the library, sorted by path. Subfolders are included, symbolic links are not.
     ///
@@ -61,6 +69,11 @@ package struct Settings: Codable {
     /// Save whether the resident starts at login, leaving the rest of the file as it is.
     package static func save(launchAtLogin: Bool, to file: URL) throws {
         try edit(file, "launchAtLogin", to: "\(launchAtLogin)")
+    }
+
+    /// Save the minutes between two automatic changes, leaving the rest of the file as it is. 0 turns them off.
+    package static func save(autoChange minutes: Double, to file: URL) throws {
+        try edit(file, "autoChange", to: minutes.formatted(.number.grouping(.never).locale(Locale(identifier: "en_US_POSIX"))))
     }
 
     /// Change one key of a settings file, created with the defaults when missing.

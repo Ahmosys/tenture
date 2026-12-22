@@ -74,6 +74,7 @@ private final class Desktop {
               done: @escaping () -> Void) -> Bool {
         guard generation == self.generation else { return false }
         nativeSync?.cancel()
+        AutoChange.shared.cancel()
         let replaced = Array(self.images.values)
         paths = request.paths
         self.images = images
@@ -81,6 +82,7 @@ private final class Desktop {
                          contents: { images[request.paths[$0.screen.displayID]!]! }) {
             done()
             self.scheduleNativeSync()
+            AutoChange.shared.schedule(after: .now)
             self.discard(replaced)
         }
         for stage in stages where !stage.window.isVisible { stage.window.orderFrontRegardless() }
@@ -153,6 +155,9 @@ private nonisolated func reply(to id: Int32, _ payload: UnsafeRawBufferPointer) 
     switch ResidentMessage(rawValue: id) {
     case .state:
         return ResidentReply(state: onMain { Desktop.shared.state })
+    case .reschedule:
+        onMain { AutoChange.shared.schedule() }
+        return ResidentReply()
     case .stop:
         log.notice("Stopping")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { exit(0) }
@@ -193,9 +198,19 @@ func serve() throws -> Never {
                                                           object: nil, queue: .main) { _ in
         MainActor.assumeIsolated { Desktop.shared.scheduleNativeSync() }
     }
+    // Automatic changes wait while the displays are asleep.
+    _ = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification,
+                                                          object: nil, queue: .main) { _ in
+        MainActor.assumeIsolated { AutoChange.shared.schedule() }
+    }
     guard let port = CFMessagePortCreateLocal(nil, residentPortName as CFString, receive, nil, nil)
     else { throw TentureError.residentDidNotStart }
-    try save(.resume(Files.residentHistory, orNewer: Files.nativeHistory), to: Files.residentHistory)
+    if let history = try History.replacing(Files.residentHistory, ifOlderThan: Files.nativeHistory) {
+        try save(history, to: Files.residentHistory)
+    }
+    // The history is written at each change, so its date survives a restart.
+    let lastChange = try? FileManager.default.attributesOfItem(atPath: Files.residentHistory.path)[.modificationDate] as? Date
+    AutoChange.shared.schedule(after: lastChange ?? .now)
     CFMessagePortSetDispatchQueue(port, requests)
     log.notice("Started")
     withExtendedLifetime(port) { NSApplication.shared.run() }

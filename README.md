@@ -11,7 +11,7 @@ Tenture picks an image from a folder and reveals it on every screen with a trans
 - A history, to go back to earlier wallpapers
 - A picker with thumbnails, driven from the keyboard
 - Two modes: a background process for smooth changes, or the native macOS wallpaper
-- Optional start at login
+- Optional automatic changes, and start at login
 - No third-party dependencies
 
 ## Install
@@ -60,6 +60,7 @@ Other commands:
 | `tenture list [--collection NAME]` | Images available to `random` and `pick` |
 | `tenture mode [resident\|native]` | Show or change the mode |
 | `tenture login [on\|off]` | Show or change whether the resident starts at login |
+| `tenture auto [MINUTES\|off]` | Show or change the interval of the automatic changes |
 | `tenture preview` | Loop over the transitions in a window, until Esc |
 | `tenture demo` | Play the transitions over the desktop, without changing the wallpaper |
 
@@ -103,11 +104,12 @@ Comments are allowed, and the commands that change a setting keep them. Without 
 - `directory` is searched with its subfolders for JPEG, PNG, HEIC and WebP files.
 - `exclude` lists top-level folders to ignore. `set` can still use them.
 
-A file must contain these four keys. Three more are optional:
+A file must contain these four keys. The others are optional:
 
 - `mode` is `resident` or `native`. Change it with `tenture mode`, which also starts or stops the process. Without it, the resident is used only while it is running.
 - `syncNative`, `true` by default, also updates the macOS wallpaper in resident mode.
 - `launchAtLogin`, `false` by default, starts the resident at login. See [Start at login](#start-at-login).
+- `autoChange`, `0` by default, is the number of minutes between two automatic changes. See [Automatic changes](#automatic-changes).
 
 A change to this file applies to the next wallpaper change, without restarting anything.
 
@@ -137,6 +139,14 @@ In resident mode, the process starts by itself at the first change. To have it r
 - If you edit the setting by hand, `false` applies from the next login, and `true` once you have changed the wallpaper one time.
 - macOS can list Tenture in System Settings, under Login Items. Blocking it there wins over the setting.
 - If you move the executable, run `tenture login on` again.
+
+### Automatic changes
+
+In resident mode, `tenture auto 30` shows a new random wallpaper every 30 minutes, from 1 to 1440, and `tenture auto off` stops it. This saves `autoChange` in the settings.
+
+- The count starts again at each change, including yours, and continues after a restart.
+- Nothing changes while the displays are asleep. A change that was due comes about 10 seconds after they wake up.
+- If you edit the setting by hand, it applies after the next change. `tenture auto` applies it right away.
 
 ## Limits
 

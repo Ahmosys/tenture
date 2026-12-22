@@ -27,5 +27,9 @@
   "syncNative": true,
 
   // Resident mode: start at login. Also set by `tenture login on` and `tenture login off`.
-  "launchAtLogin": false
+  "launchAtLogin": false,
+
+  // Resident mode: minutes between two automatic random changes, from 1 to 1440. 0 turns them off.
+  // Also set by `tenture auto`.
+  "autoChange": 0
 }

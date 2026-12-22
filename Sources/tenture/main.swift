@@ -10,7 +10,7 @@ nonisolated enum Files {
     static let storage = home.appendingPathComponent("Library/Application Support/Tenture")
     /// History of the changes made in native mode.
     static let nativeHistory = storage.appendingPathComponent("history.json")
-    /// History of the resident, kept across restarts. See `History.resume(_:orNewer:)`.
+    /// History of the resident, kept across restarts. See `History.replacing(_:ifOlderThan:)`.
     static let residentHistory = storage.appendingPathComponent("resident-history.json")
     /// Agent that starts the resident at login.
     static let loginItem = LoginItem(directory: home.appendingPathComponent("Library/LaunchAgents"))
@@ -206,6 +206,15 @@ func run(_ command: Command) throws {
         if isOn { try Files.loginItem.install(executable: executablePath()) } else { try Files.loginItem.remove() }
         try Settings.save(launchAtLogin: isOn, to: Files.config)
         try run(.showLogin)
+    case .showAutoChange:
+        guard let seconds = try load(Files.config, fallback: Settings()).autoChangeInterval()
+        else { return print("Automatic changes: off") }
+        print("Automatic changes: every \((seconds / 60).formatted(.number.locale(Locale(identifier: "en_US_POSIX")))) min")
+        if !ResidentClient.isRunning { print("Waiting for the resident: run `tenture start`") }
+    case .setAutoChange(let minutes):
+        try Settings.save(autoChange: minutes, to: Files.config)
+        try ResidentClient()?.reschedule()
+        try run(.showAutoChange)
     case .autostart:
         let settings = try load(Files.config, fallback: Settings())
         guard settings.launchAtLogin == true, settings.mode != .native, !ResidentClient.isRunning else { return }

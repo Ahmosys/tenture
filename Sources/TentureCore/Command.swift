@@ -44,6 +44,9 @@ package enum Command: Equatable {
     case setMode(WallpaperMode)
     case showLogin
     case setLogin(Bool)
+    case showAutoChange
+    /// Minutes between two automatic changes. 0 turns them off.
+    case setAutoChange(Double)
     /// Started by launchd at login. Becomes the resident when the settings allow it.
     case autostart
 
@@ -53,7 +56,7 @@ package enum Command: Equatable {
             [--transition grow|wipe|slide|fade|random] [--duration 0.1...5] [--dry-run]
     tenture list [--collection NAME] | current | history | demo | preview
     tenture mode [resident|native] | start | status | stop
-    tenture login [on|off]
+    tenture login [on|off] | auto [MINUTES|off]
     Settings: ~/.config/tenture/config.json
     """
 
@@ -104,6 +107,14 @@ package enum Command: Equatable {
             case "on": self = .setLogin(true)
             case "off": self = .setLogin(false)
             default: throw .usage
+            }
+        case "auto":
+            switch rest.popFirst() {
+            case nil: self = .showAutoChange
+            case "off": self = .setAutoChange(0)
+            case let value?:
+                guard let minutes = Double(value) else { throw .usage }
+                self = .setAutoChange(try validInterval(minutes))
             }
         case "autostart": self = .autostart
         case "status": self = .showMode
@@ -163,4 +174,10 @@ package enum Command: Equatable {
 package func validDuration(_ seconds: Double) throws(TentureError) -> Double {
     guard (0.1...5).contains(seconds) else { throw .invalidDuration(seconds) }
     return seconds
+}
+
+/// Return the interval, or throw when it is outside 1 minute to 1 day.
+package func validInterval(_ minutes: Double) throws(TentureError) -> Double {
+    guard (1...1440).contains(minutes) else { throw .invalidInterval(minutes) }
+    return minutes
 }

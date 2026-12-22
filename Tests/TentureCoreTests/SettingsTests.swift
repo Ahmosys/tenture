@@ -32,6 +32,20 @@ struct SettingsTests {
         }
     }
 
+    @Test func `the interval of automatic changes is saved, turned off and checked`() throws {
+        try withDirectory { directory in
+            let file = directory.appendingPathComponent("config.json")
+            #expect(try Settings().autoChangeInterval() == nil)
+            for (minutes, seconds) in [(1440, 86_400), (1.5, 90), (0, nil)] as [(Double, Double?)] {
+                try Settings.save(autoChange: minutes, to: file)
+                #expect(try load(file, fallback: Settings()).autoChangeInterval() == seconds)
+            }
+            var settings = Settings()
+            settings.autoChange = 0.1
+            #expect(throws: TentureError.invalidInterval(0.1)) { try settings.autoChangeInterval() }
+        }
+    }
+
     @Test func `a damaged file is an error`() throws {
         try withDirectory { directory in
             let file = directory.appendingPathComponent("config.json")
@@ -62,6 +76,7 @@ struct SettingsTests {
         #expect(settings.directory == defaults.directory && settings.exclude == defaults.exclude)
         #expect(settings.transition == defaults.transition && settings.duration == defaults.duration)
         #expect(settings.syncNative == true && settings.launchAtLogin == false && settings.mode == nil)
+        #expect(settings.autoChange == 0)
 
         try withDirectory { directory in
             let file = directory.appendingPathComponent("config.json")

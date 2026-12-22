@@ -6,6 +6,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
     case unreadable(path: String, reason: String)
     case cannotDecode(path: String)
     case invalidDuration(Double)
+    case invalidInterval(Double)
     case noDifferentWallpaper
     case noEarlierWallpaper
     case noDisplay
@@ -26,6 +27,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
         case .unreadable(let path, let reason): "Cannot read \(path): \(reason)"
         case .cannotDecode(let path): "Cannot decode \(path)"
         case .invalidDuration(let value): "Duration \(value) is outside 0.1...5 seconds"
+        case .invalidInterval(let value): "Interval \(value) is outside 1...1440 minutes"
         case .noDifferentWallpaper: "No different wallpaper available in this collection"
         case .noEarlierWallpaper: "No earlier wallpaper available"
         case .noDisplay: "No desktop session available"

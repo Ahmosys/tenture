@@ -5,5 +5,11 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Leave time to notice a compromised version.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
     commit-message:
       prefix: ci

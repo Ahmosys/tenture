@@ -130,6 +130,7 @@ Every key is optional. An edit applies as soon as the file is saved, without res
 
 - [Guide](docs/guide.md): how each feature behaves
 - [How it works](docs/how-it-works.md): architecture, code map, tests and benchmarks
+- [Contributing](CONTRIBUTING.md): how to report a problem or propose a change
 
 ## Credits
 

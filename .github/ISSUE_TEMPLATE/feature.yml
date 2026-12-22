@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea to improve Tenture
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Need
+      description: What you want to do, and why Tenture does not allow it today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: How it could work, for example the command or the setting you would use.

@@ -4,7 +4,7 @@ import Foundation
 package enum Effect: String, CaseIterable, Codable, Sendable { case grow, wipe, slide, fade }
 
 /// An effect, or a random one chosen at each change.
-package enum Transition: String, CaseIterable, Codable, Sendable {
+package enum Transition: String, SettingsChoice {
     case random, grow, wipe, slide, fade
 
     /// Return the effect to play.
@@ -61,6 +61,8 @@ package enum Command: Equatable {
     case change(Selection, ChangeOptions)
     case list(collection: String?)
     case current, history, demo, preview, serve, help
+    /// Look for mistakes in the settings.
+    case check
     case showMode
     case setMode(WallpaperMode)
     case showLogin
@@ -80,7 +82,7 @@ package enum Command: Equatable {
             [--transition grow|wipe|slide|fade|random] [--duration 0.1...5] [--dry-run]
             [--scaling fill|fit|stretch] [--anchor center|top|top-left|left|...]
             [--display cursor|NAME|ID]
-    tenture list [--collection NAME] | current | history | demo | preview
+    tenture list [--collection NAME] | current | history | check | demo | preview
     tenture mode [resident|native] | start | status | stop
     tenture login [on|off] | auto [30s|10m|1h30m|off]
     tenture auto pause|resume|toggle [--display cursor|NAME|ID]
@@ -159,6 +161,7 @@ package enum Command: Equatable {
         case "start": self = .setMode(.resident)
         case "stop": self = .setMode(.native)
         case "current": self = .current
+        case "check": self = .check
         case "history": self = .history
         case "demo": self = .demo
         case "preview": self = .preview

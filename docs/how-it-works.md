@@ -34,6 +34,8 @@ With `--display`, only the pixels of that screen are sent, and only that screen 
 
 Screens change by **groups**. Each screen listed in `displays` is alone in its group, and the others form a shared one. A group has its folder, order and interval, and its own prepared image, decoded for its largest screen. Each screen has its own clock, so that it can be paused alone, but a change in the shared group restarts the count of all its screens. When a change is due, the resident runs `tenture advance` with the IDs of the screens, a command for its own use.
 
+The resident follows the settings file and copies each valid version to disk. While the file has a mistake, the resident and the commands read that copy. `tenture stop` deletes it, so that native mode never uses old settings.
+
 In **native mode** there is no resident. The command covers the desktop with its own window, animates it, changes the macOS wallpaper underneath, then removes the window and exits.
 
 ## Code map
@@ -44,6 +46,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 |---|---|
 | `Command` | Parses the arguments |
 | `Settings`, `JSONText` | Read the settings, and edit one key without losing the comments |
+| `SettingsCheck` | Explains the mistakes in the settings |
 | `History` | Earlier wallpapers, dates of the last changes, and random draws without repeats |
 | `Slideshow` | Order, interval, clocks and pauses of the automatic changes |
 | `Displays` | Description of a screen, choice of `--display`, and groups of screens |
@@ -61,6 +64,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `ResidentClient`, `ResidentServer` | The two sides of the conversation |
 | `Stage` | Desktop window and transitions |
 | `AutoChange` | Slideshow timer. Runs `tenture advance` |
+| `LiveSettings`, `Banner` | Follow the settings file, and show its mistakes |
 | `NativeChange` | Native mode |
 | `Picker` | Picker panel |
 | `Showcase` | `demo` and `preview` |
@@ -70,7 +74,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | Path | Content |
 |---|---|
 | `~/.config/tenture/config.json` | Settings |
-| `~/Library/Application Support/Tenture` | Histories and locks |
+| `~/Library/Application Support/Tenture` | Histories, locks, and a copy of the last valid settings |
 | `~/Library/Caches/Tenture` | Thumbnails, and the next image of each group (usually 20 to 80 MB each). Safe to delete |
 | `~/Library/LaunchAgents/local.tenture.login.plist` | Agent of `tenture login on` |
 

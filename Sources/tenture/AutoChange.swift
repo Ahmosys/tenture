@@ -67,14 +67,8 @@ final class AutoChange {
 
     /// Return the connected displays by group, or nothing when no automatic change is possible.
     private func groups() -> [DisplayGroup] {
-        do {
-            // Read each time, so that editing the settings needs no restart.
-            let settings = try load(Files.config, fallback: Settings())
-            return settings.mode == .native ? [] : settings.groups(of: NSScreen.screens.map(Display.init))
-        } catch {
-            log.error("Automatic changes are off: \(error.localizedDescription, privacy: .public)")
-            return []
-        }
+        let settings = LiveSettings.shared.latest()
+        return settings.mode == .native ? [] : settings.groups(of: NSScreen.screens.map(Display.init))
     }
 
     /// Change the wallpapers that are due, unless nobody can see them.

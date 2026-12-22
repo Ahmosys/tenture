@@ -1,7 +1,7 @@
 import Foundation
 
 /// Who draws the wallpaper: macOS, or the background process of Tenture.
-package enum WallpaperMode: String, CaseIterable, Codable, Sendable { case native, resident }
+package enum WallpaperMode: String, SettingsChoice { case native, resident }
 
 /// Settings of one display. `nil` uses the general ones.
 package struct DisplaySettings: Codable, Equatable {
@@ -52,6 +52,9 @@ package struct Settings: Codable {
         exclude = try values.decodeIfPresent([String].self, forKey: .exclude) ?? exclude
         transition = try values.decodeIfPresent(Transition.self, forKey: .transition) ?? transition
         duration = try values.decodeIfPresent(Double.self, forKey: .duration) ?? duration
+        do { _ = try validDuration(duration) } catch {
+            throw DecodingError.dataCorruptedError(forKey: .duration, in: values, debugDescription: error.localizedDescription)
+        }
         mode = try values.decodeIfPresent(WallpaperMode.self, forKey: .mode)
         syncNative = try values.decodeIfPresent(Bool.self, forKey: .syncNative)
         launchAtLogin = try values.decodeIfPresent(Bool.self, forKey: .launchAtLogin)
@@ -162,15 +165,15 @@ package struct Settings: Codable {
         else { throw TentureError.unreadable(path: target.path, reason: "not a JSON object") }
         let data = Data(source.text.utf8)
         // Never replace the file with one that could not be read again.
-        do { _ = try decoder().decode(Settings.self, from: data) }
-        catch { throw TentureError.unreadable(path: target.path, reason: "\(error)") }
+        do { _ = try Settings(json: data) }
+        catch { throw TentureError.unreadable(path: target.path, reason: explanation(of: error)) }
         try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: target, options: .atomic)
     }
 }
 
 /// Return a JSON decoder that accepts comments and trailing commas.
-private func decoder() -> JSONDecoder {
+func decoder() -> JSONDecoder {
     let decoder = JSONDecoder()
     decoder.allowsJSON5 = true
     return decoder
@@ -182,5 +185,5 @@ private func decoder() -> JSONDecoder {
 package func load<T: Decodable>(_ file: URL, fallback: T) throws -> T {
     guard FileManager.default.fileExists(atPath: file.path) else { return fallback }
     do { return try decoder().decode(T.self, from: Data(contentsOf: file)) }
-    catch { throw TentureError.unreadable(path: file.path, reason: "\(error)") }
+    catch { throw TentureError.unreadable(path: file.path, reason: explanation(of: error)) }
 }

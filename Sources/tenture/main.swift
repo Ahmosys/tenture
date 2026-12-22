@@ -6,6 +6,8 @@ nonisolated enum Files {
     private static let home = FileManager.default.homeDirectoryForCurrentUser
     /// User settings, editable by hand.
     static let config = home.appendingPathComponent(".config/tenture/config.json")
+    /// Copy of the last valid settings, made by the resident and used while `config` has a mistake.
+    static let validConfig = storage.appendingPathComponent("valid-config.json")
     /// Folder holding the histories and the change lock.
     static let storage = home.appendingPathComponent("Library/Application Support/Tenture")
     /// History of the changes made in native mode.
@@ -26,9 +28,23 @@ func save(_ history: History, to file: URL) throws {
     try JSONEncoder().encode(history).write(to: file, options: .atomic)
 }
 
+/// Print an error to stderr.
+func warn(_ message: String) { FileHandle.standardError.write(Data((message + "\n").utf8)) }
+
+/// Return the settings for a command.
+///
+/// While the resident runs, a mistake in the file does not stop the changes: the last valid settings apply.
+func loadSettings() throws -> Settings {
+    do { return try load(Files.config, fallback: Settings()) } catch {
+        guard ResidentClient.isRunning, let valid = try? load(Files.validConfig, fallback: Settings()) else { throw error }
+        warn("\(error.localizedDescription)\nThe last valid settings apply until you fix it.")
+        return valid
+    }
+}
+
 /// Print an error to stderr and exit with status 1.
 func fail(_ error: any Error) -> Never {
-    FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+    warn(error.localizedDescription)
     exit(1)
 }
 
@@ -253,7 +269,7 @@ func usableLoginItem(_ settings: Settings) throws -> LoginItem? {
 ///
 /// - Parameter state: State of the resident, or `nil` when it is not running.
 func showAutoChange(_ state: DesktopState?) throws {
-    let settings = try load(Files.config, fallback: Settings())
+    let settings = try loadSettings()
     let displays = try (state ?? desktopState(nil)).displays, pauses = state?.pauses ?? [:]
 
     /// Describe the slideshow of a display, or of several that share it.
@@ -294,14 +310,19 @@ func run(_ command: Command) throws {
     case .showMode:
         print(ResidentClient.isRunning ? "Resident active" : "Native")
     case .setMode(let mode):
-        try Settings.save(mode: mode, to: Files.config)
         switch mode {
-        case .resident: try ResidentClient.start(with: usableLoginItem(load(Files.config, fallback: Settings())))
-        case .native: try ResidentClient.stop()
+        case .resident:
+            try Settings.save(mode: mode, to: Files.config)
+            try ResidentClient.start(with: usableLoginItem(load(Files.config, fallback: Settings())))
+        case .native:
+            // Stop first: a mistake in the settings must not prevent it.
+            try ResidentClient.stop()
+            try? FileManager.default.removeItem(at: Files.validConfig)
+            try Settings.save(mode: mode, to: Files.config)
         }
         try run(.showMode)
     case .showLogin:
-        let settings = try load(Files.config, fallback: Settings())
+        let settings = try loadSettings()
         let isOn = settings.launchAtLogin == true
         print(isOn ? "Launch at login: on" : "Launch at login: off")
         if isOn && settings.mode == .native { print("Ignored in native mode") }
@@ -324,17 +345,24 @@ func run(_ command: Command) throws {
         }
         try showAutoChange(resident.slideshow(action, on: display))
     case .advance(let ids):
-        let settings = try load(Files.config, fallback: Settings())
+        let settings = try loadSettings()
         // A request of the user that arrives in the meantime replaces this one.
         _ = try ChangeQueue.withLatestRequest(in: Files.storage) {
             try change(.next, .defaults, settings: settings, only: ids)
         }
+    case .check:
+        let warnings = try Settings.warnings(in: Files.config)
+        warnings.forEach { print($0) }
+        if warnings.isEmpty { print("The settings are valid") }
     case .autostart:
-        let settings = try load(Files.config, fallback: Settings())
+        // The copy exists unless the user stopped the resident.
+        let hasCopy = FileManager.default.fileExists(atPath: Files.validConfig.path)
+        let settings = try (try? load(Files.config, fallback: Settings()))
+            ?? load(hasCopy ? Files.validConfig : Files.config, fallback: Settings())
         guard settings.launchAtLogin == true, settings.mode != .native, !ResidentClient.isRunning else { return }
         try run(.serve)
     case .list(let collection):
-        try load(Files.config, fallback: Settings()).images(collection: collection).forEach { print($0.path) }
+        try loadSettings().images(collection: collection).forEach { print($0.path) }
     case .history:
         let file = ResidentClient.isRunning ? Files.residentHistory : Files.nativeHistory
         for item in try load(file, fallback: History()).previous.reversed() {
@@ -348,17 +376,17 @@ func run(_ command: Command) throws {
         try serve()
     case .demo:
         connectApp()
-        let settings = try load(Files.config, fallback: Settings())
+        let settings = try loadSettings()
         let seconds = try validDuration(settings.duration)
         let screens = try connectedScreens()
         runApp(timeout: .seconds(20 + 4 * seconds)) { try await demo(settings, screens: screens, seconds: seconds) }
     case .preview:
         connectApp(.regular)
-        let settings = try load(Files.config, fallback: Settings())
+        let settings = try loadSettings()
         let seconds = try validDuration(settings.duration)
         runApp { try await preview(settings, seconds: seconds) }
     case .change(var selection, var options):
-        let settings = try load(Files.config, fallback: Settings())
+        let settings = try loadSettings()
         if selection == .pick {
             connectApp()
             guard let file = try pickFile(settings, for: &options.display) else { return }

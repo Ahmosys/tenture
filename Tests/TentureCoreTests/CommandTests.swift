@@ -16,6 +16,7 @@ struct CommandTests {
         (["auto", "off"], .setAutoChange(.off)),
         (["auto", "toggle"], .slideshow(.toggle, nil)),
         (["auto", "pause", "--display", "dell"], .slideshow(.pause, .named("dell"))),
+        (["check"], .check),
         (["advance", "2", "1"], .advance(["1", "2"])),
         (["next", "--dry-run"], .change(.next, ChangeOptions(dryRun: true))),
         (["previous"], .change(.previous, ChangeOptions())),

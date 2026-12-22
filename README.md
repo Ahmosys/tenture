@@ -81,6 +81,7 @@ Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture pr
 |---|---|
 | `tenture current` | Wallpaper of each screen |
 | `tenture history` | Earlier wallpapers, latest first |
+| `tenture check` | Mistakes in the settings, such as a wrong value, an unknown key or a missing folder |
 | `tenture list` | Images of the library. Accepts `--collection NAME` |
 | `tenture preview` | Loop over the transitions in a window, until Esc |
 | `tenture demo` | Play the transitions over the desktop, without changing the wallpaper |
@@ -107,7 +108,7 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 
 With the `$schema` line of the example, editors such as VS Code and Zed explain each key, suggest its values and point out mistakes. It reads [config.schema.json](config.schema.json), linked during the installation.
 
-Every key is optional. An edit applies to the next change, without restarting anything.
+Every key is optional. An edit applies as soon as the file is saved, without restarting anything: at once for the slideshow, and from the next change for the rest. After a [mistake](docs/guide.md#mistakes-in-the-settings), the last valid settings still apply.
 
 ## Limits
 

@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// How an image that does not have the shape of the screen is adapted to it.
-package enum Scaling: String, CaseIterable, Codable, Sendable {
+package enum Scaling: String, SettingsChoice {
     /// Cover the screen and cut what goes past the edges.
     case fill
     /// Show the whole image, with bars of the background color.
@@ -11,7 +11,7 @@ package enum Scaling: String, CaseIterable, Codable, Sendable {
 }
 
 /// Part of the image that stays visible when `Scaling.fill` cuts it.
-package enum Anchor: String, CaseIterable, Codable, Sendable {
+package enum Anchor: String, SettingsChoice {
     case center, top, bottom, left, right
     case topLeft = "top-left", topRight = "top-right", bottomLeft = "bottom-left", bottomRight = "bottom-right"
 

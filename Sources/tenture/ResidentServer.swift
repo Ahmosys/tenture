@@ -129,8 +129,7 @@ private final class Desktop {
     /// Set the macOS wallpaper of the screens where it, or its placement, differs from the one shown.
     private func syncNative() {
         do {
-            // Read each time, so that editing the settings needs no restart.
-            guard try load(Files.config, fallback: Settings()).syncNative ?? true else { return }
+            guard LiveSettings.shared.latest().syncNative ?? true else { return }
             for stage in stages {
                 let id = stage.screen.displayID
                 guard let wallpaper = shown[id],
@@ -213,6 +212,7 @@ func serve() throws -> Never {
     let written = try? FileManager.default.attributesOfItem(atPath: Files.residentHistory.path)[.modificationDate] as? Date
     AutoChange.shared.start(lastChanges: try load(Files.residentHistory, fallback: History()).lastChanges,
                             origin: written ?? .now)
+    LiveSettings.shared.start()
     Desktop.shared.rebuild()
     _ = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { _ in

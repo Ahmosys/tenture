@@ -14,10 +14,10 @@ Read `docs/how-it-works.md` before changing the code: architecture, code map, ru
 ## Trying a change without touching the user's setup
 
 1. Copy the repository to a temporary folder, without `.build`.
-2. In the copy, change `local.tenture.resident.` in `Sources/tenture/ResidentClient.swift`, so that it does not reach the user's resident.
-3. Create a temporary home with `.config/tenture/config.json`: `"mode": "resident"`, `"syncNative": false`, and no `launchAtLogin`, because the launchd agent has the same name in every copy.
+2. In the copy, change `local.tenture.resident.` in `Sources/tenture/ResidentClient.swift` and `local.tenture.login` in `Sources/TentureCore/LoginItem.swift`. Otherwise it can reach, or replace, the user's resident.
+3. Create a temporary home with `.config/tenture/config.json`: `"mode": "resident"`, `"syncNative": false`, and no `launchAtLogin`: launchd starts the resident without `CFFIXED_USER_HOME`, so it would use the real home.
 4. Build the copy, and run it with `CFFIXED_USER_HOME` set to the temporary home.
-5. Stop its resident and delete the copy when you are done.
+5. Do not change the wallpaper after `tenture stop`, which saves native mode. Stop its resident and delete the copy when you are done.
 
 Its windows still cover the desktop while it runs. Native mode changes the real macOS wallpaper, even from a copy: save it first and restore it.
 

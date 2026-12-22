@@ -71,7 +71,7 @@ The slideshow needs the resident. `tenture auto 30m` changes the wallpaper every
 - **Your choice stays**: a wallpaper chosen with `set` or `pick` holds until `next`, `random`, `previous` or `tenture auto resume`. With `--display`, it holds on that screen only.
 - **Count**: it starts again at each change, including yours, and continues after a restart.
 - **Sleep**: nothing changes while the displays are asleep. A change that was due comes about 10 seconds after they wake up.
-- **Edited settings**: run `tenture auto` to apply a new interval right away.
+- **Edited settings**: a new interval applies as soon as the file is saved.
 
 ### A slideshow for each screen
 
@@ -100,6 +100,18 @@ Two different images use more memory than a shared one, and each listed screen k
 - If you edit the setting by hand, `false` applies from the next login, and `true` after the next wallpaper change.
 - macOS can list Tenture in System Settings, under Login Items. Blocking it there wins over the setting.
 - If you move the executable, run `tenture login on` again.
+
+## Mistakes in the settings
+
+In resident mode, a mistake never stops the slideshow:
+
+- The last valid settings still apply, to the slideshow and to your commands, even after a restart.
+- A banner at the top of the screen names the key to fix. It goes away once the file is valid. *Hide* removes it until the next mistake.
+- Commands that write to the file, such as `tenture auto 30m`, refuse to touch it. `tenture stop` still stops the resident, but cannot save the mode.
+
+In native mode nothing runs in the background, so a command that needs the settings fails and explains the mistake.
+
+`tenture check` looks for mistakes at any time. It also reports unknown keys and missing folders, which are not errors: only a file that cannot be used gives the exit status 1.
 
 ## Troubleshooting
 

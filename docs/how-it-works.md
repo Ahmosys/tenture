@@ -1,0 +1,129 @@
+# How it works
+
+Tenture is one executable with two roles. The **command** does the heavy work, then exits. The **resident** stays in the background, draws the wallpaper and plays the transitions.
+
+## A change, step by step
+
+```mermaid
+sequenceDiagram
+    participant C as Command
+    participant R as Resident
+    participant M as macOS
+    C->>C: Take the change lock
+    C->>R: Ask for the displays and wallpapers
+    R-->>C: State
+    C->>C: Choose the image, decode it
+    C->>R: Send the pixels
+    par Animation
+        R->>R: Animate every screen
+    and Preparation
+        C->>C: Decode the next image to disk
+    end
+    R-->>C: Done
+    C->>C: Save the history, exit
+    R->>M: Update the hidden wallpaper, 1 second later
+```
+
+1. **Lock.** Changes run one at a time. While one runs, only the latest waiting request is kept.
+2. **Start.** If `mode` is `resident` and the resident is not running, the command starts it.
+3. **Choice.** The settings, the history and the current wallpapers decide the image.
+4. **Pixels.** `random` and `next` usually find their image already decoded on disk. Other changes decode it now.
+5. **Animation.** The resident copies the pixels to graphics memory once, shared by all screens, and animates the screens together.
+
+In **native mode** there is no resident. The command covers the desktop with its own window, animates it, changes the macOS wallpaper underneath, then removes the window and exits.
+
+## Code map
+
+`TentureCore` holds the logic, has no UI, and is covered by unit tests. `tenture` holds everything that touches the desktop.
+
+| `Sources/TentureCore` | Role |
+|---|---|
+| `Command` | Parses the arguments |
+| `Settings`, `JSONText` | Read the settings, and edit one key without losing the comments |
+| `History` | Earlier wallpapers, and random draws without repeats |
+| `Slideshow` | Order, interval and pause of the automatic changes |
+| `Layout` | Placement of an image on a screen |
+| `Images`, `PreparedImage`, `Thumbnails` | Decode images, and keep the next one and the thumbnails on disk |
+| `Frames` | Format of the pixels sent to the resident |
+| `ChangeQueue` | Lock between processes |
+| `Gallery` | Search and selection of the picker |
+| `LoginItem` | launchd agent |
+| `TentureError` | Every error, with its message |
+
+| `Sources/tenture` | Role |
+|---|---|
+| `main` | Entry point: runs each command |
+| `ResidentClient`, `ResidentServer` | The two sides of the conversation |
+| `Stage` | Desktop window and transitions |
+| `AutoChange` | Slideshow timer. Runs `tenture next` |
+| `NativeChange` | Native mode |
+| `Picker` | Picker panel |
+| `Showcase` | `demo` and `preview` |
+
+## Files on disk
+
+| Path | Content |
+|---|---|
+| `~/.config/tenture/config.json` | Settings |
+| `~/Library/Application Support/Tenture` | Histories and locks |
+| `~/Library/Caches/Tenture` | Thumbnails, and the next image (usually 20 to 50 MB). Safe to delete |
+| `~/Library/LaunchAgents/local.tenture.login.plist` | Agent of `tenture login on` |
+
+## Rules to keep
+
+- **Never decode an image in the resident.** The caches of the image decoder would stay in its memory. This is also why the slideshow runs a separate command.
+- **The command and the resident come from the same build.** Their messages have no version number.
+- **Load the launchd agent again at each start.** macOS refuses to run an agent whose executable was rebuilt since it was loaded.
+- **Do not use `@State`.** This SwiftUI macro needs Xcode, and the Command Line Tools must be enough.
+
+## Making a change
+
+| To add | Edit |
+|---|---|
+| A command | `Command`, then `run` in `main`. Document it in the README |
+| A setting | `Settings` and `config.example.jsonc`. Document it in the README |
+| A transition | `Effect` and `Transition` in `Command`, then `Stage`. Document it in the README |
+| A message to the resident | `ResidentMessage` in `ResidentClient`, then `reply` in `ResidentServer` |
+
+Each fact has one home: commands and settings in the README, behavior in the [guide](guide.md), internals here.
+
+## Tests
+
+```sh
+swift test                      # unit tests, never touch the desktop
+```
+
+The end-to-end test animates the real desktop, then restores your settings. It needs a release build, a settings file and native mode:
+
+```sh
+tenture stop
+swift build -c release
+sh Tests/ResidentTests.sh
+tenture start
+```
+
+## Benchmarks
+
+```sh
+tenture stop
+swift build -c release
+swift -O Tests/Benchmark.swift
+tenture start
+```
+
+This animates the desktop for about two minutes, with generated images and its own settings. Do not change the wallpaper while it runs. To compare with another version, build it in a separate `git worktree` and pass the path of its executable to the script.
+
+Medians on an M3 Pro with macOS 27.3 and two displays (4448x2502 and 3024x1964), on 21 December 2026, at `203e506`:
+
+| Measure | Result |
+|---|---|
+| `random`, next image prepared | 58 ms |
+| `random`, nothing prepared | 129 ms |
+| `set`, 4K JPEG | 131 ms |
+| `set`, 4K PNG | 124 ms |
+| `set`, 24 MP JPEG | 253 ms |
+| `current` | 7 ms |
+| Resident memory after a change | 42 MB |
+| Resident CPU when idle | 0.00 % |
+
+The times cover the whole command, without the animation. They move by up to about 20 % between two runs, so repeat them before you draw a conclusion.

@@ -1,0 +1,81 @@
+# Guide
+
+How each feature behaves. The commands and settings are listed in the [README](../README.md).
+
+## Modes
+
+| | `resident` | `native` |
+|---|---|---|
+| Who draws the wallpaper | Tenture, in a window below the Finder icons | macOS |
+| Background process | Yes, usually 30 to 90 MB with two displays | None |
+| Transitions | Smooth | Can stutter with large images |
+| Slideshow and `anchor` | Yes | No |
+
+`tenture start` and `tenture stop` switch between the two and save `mode`. Without this setting, the resident is used only while it is running.
+
+In resident mode, macOS keeps its own wallpaper below the one Tenture draws. The login screen shows it, and so do some screenshot tools. The resident therefore updates it 1 second after the last change, unless `syncNative` is `false`. If your Spaces have different wallpapers, each one is updated when you visit it.
+
+## Changing the wallpaper
+
+- If you call `tenture` several times during a transition, only the last call runs next.
+- The history keeps the last 100 changes. Each mode has its own. If you changed the wallpaper in native mode since, the resident starts from the native history.
+- `set` can show any file, even outside the library or in an excluded folder.
+
+## Picker
+
+![The picker, a grid of wallpaper thumbnails filtered by a search](picker.png)
+
+`tenture pick` opens on the screen of the pointer, with the current wallpaper selected.
+
+| Key | Effect |
+|---|---|
+| Letters | Search in names and folders. Several words must all match |
+| Arrows | Move the selection |
+| Return, or a click | Apply |
+| Esc, or a click elsewhere | Close |
+
+## Placement
+
+`scaling` adapts an image that does not have the shape of the screen:
+
+| Value | Result |
+|---|---|
+| `fill` | Covers the screen and cuts what goes past the edges |
+| `fit` | Shows the whole image, with bars of the `background` color |
+| `stretch` | Covers the screen by changing the proportions of the image |
+
+With `fill`, `anchor` is the part to keep: `center`, `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left` or `bottom-right`. Use `top` when heads are cut, for example.
+
+The settings apply to all images, and the options to a single change: `tenture set portrait.jpg --anchor top`. macOS has no anchor, so native mode and the hidden macOS wallpaper keep the center.
+
+## Slideshow
+
+The slideshow needs the resident. `tenture auto 30m` changes the wallpaper every 30 minutes, and `tenture auto off` stops it. Intervals go from `10s` to `7d` and can be combined, such as `1h30m`. A plain number is in minutes.
+
+- **Order**: `sorting` is `random`, or `ascending` and `descending` by path.
+- **Pause**: `tenture auto pause` keeps the current wallpaper until `resume`, which continues with the time that was left. `toggle` suits a keyboard shortcut. A pause ends when the resident stops.
+- **Your choice stays**: a wallpaper chosen with `set` or `pick` holds until `next`, `random`, `previous` or `tenture auto resume`.
+- **Count**: it starts again at each change, including yours, and continues after a restart.
+- **Sleep**: nothing changes while the displays are asleep. A change that was due comes about 10 seconds after they wake up.
+- **Edited settings**: run `tenture auto` to apply a new interval right away.
+
+## Start at login
+
+`tenture login on` saves `launchAtLogin` and adds an agent for launchd, the process manager of macOS. The resident then starts at each login. Nothing starts in native mode.
+
+- If you edit the setting by hand, `false` applies from the next login, and `true` after the next wallpaper change.
+- macOS can list Tenture in System Settings, under Login Items. Blocking it there wins over the setting.
+- If you move the executable, run `tenture login on` again.
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| `tenture status` says `Native`, but you want the resident | Run `tenture start` |
+| Odd errors after an update | The command and the resident come from different builds: `tenture stop`, then `tenture start` |
+| The wallpaper no longer changes by itself | Run `tenture auto`: it shows the interval, and any pause |
+| Something fails in the background | Read the logs, with the command below |
+
+```sh
+log show --last 1h --info --predicate 'subsystem == "local.tenture"'
+```

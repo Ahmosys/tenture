@@ -17,6 +17,12 @@ test "$("$tenture" status)" = 'Resident active'
 test "$("$tenture" current)" != "$before"
 "$tenture" previous --transition grow | grep 'in resident mode'
 test "$("$tenture" current)" = "$before"
+# A single display changes, then goes back. Its name is read from the only line that differs.
+"$tenture" random --display cursor | grep 'on 1 display(s) in resident mode'
+changed=$("$tenture" current | grep -vxF "$before")
+test "$(echo "$changed" | wc -l)" -eq 1
+"$tenture" previous --display "${changed%%: /*}" | grep 'on 1 display(s) in resident mode'
+test "$("$tenture" current)" = "$before"
 "$tenture" mode native
 grep -Eq '^ *"mode" ?: "native"' "$config"
 test "$("$tenture" status)" = Native

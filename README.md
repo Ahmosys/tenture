@@ -142,7 +142,7 @@ In resident mode, the process starts by itself at the first change. To have it r
 
 - A change applies to all connected screens. You cannot pick a different image for each one.
 - Dynamic wallpapers, crop settings and separate wallpapers per Space are not restored by `previous`.
-- The history keeps the last 100 changes. The resident has its own, which starts again from the native one each time the process starts.
+- The history keeps the last 100 changes. The resident has its own, kept across restarts. If you changed the wallpaper in native mode since, the resident starts from the native history instead.
 
 ## Development
 

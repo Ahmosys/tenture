@@ -13,6 +13,21 @@ package struct History: Codable {
     /// Create an empty history.
     package init() {}
 
+    /// Load the history a starting resident continues with.
+    ///
+    /// Its own history is kept across restarts, unless native mode changed the wallpaper since, or the file
+    /// is missing or damaged.
+    ///
+    /// - Parameters:
+    ///   - resident: History left by the last resident.
+    ///   - native: History of the native mode.
+    package static func resume(_ resident: URL, orNewer native: URL) throws -> History {
+        if let saved = FileVersion(of: resident.path),
+           saved.modified >= FileVersion(of: native.path)?.modified ?? 0,
+           let history = try? load(resident, fallback: History()) { return history }
+        return try load(native, fallback: History())
+    }
+
     /// Draw a random image, showing each one once before any repeats.
     ///
     /// - Parameters:

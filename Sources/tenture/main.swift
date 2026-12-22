@@ -10,7 +10,7 @@ nonisolated enum Files {
     static let storage = home.appendingPathComponent("Library/Application Support/Tenture")
     /// History of the changes made in native mode.
     static let nativeHistory = storage.appendingPathComponent("history.json")
-    /// History of the running resident, seeded from `nativeHistory` when it starts.
+    /// History of the resident, kept across restarts. See `History.resume(_:orNewer:)`.
     static let residentHistory = storage.appendingPathComponent("resident-history.json")
     /// Agent that starts the resident at login.
     static let loginItem = LoginItem(directory: home.appendingPathComponent("Library/LaunchAgents"))

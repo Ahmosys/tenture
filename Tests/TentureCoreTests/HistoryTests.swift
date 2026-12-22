@@ -63,6 +63,31 @@ struct HistoryTests {
         #expect(history.previous.last == ["screen": "/149"])
     }
 
+    @Test func `the resident resumes its own history unless the native one is newer`() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let resident = folder.appendingPathComponent("resident"), native = folder.appendingPathComponent("native")
+        func write(_ path: String, to file: URL, at seconds: Double) throws {
+            var history = History()
+            history.remember(["screen": path])
+            try JSONEncoder().encode(history).write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: seconds)],
+                                                  ofItemAtPath: file.path)
+        }
+        func resumed() throws -> String? { try History.resume(resident, orNewer: native).previous.last?["screen"] }
+
+        #expect(try resumed() == nil)
+        try write("/native", to: native, at: 1_000)
+        #expect(try resumed() == "/native")
+        try write("/resident", to: resident, at: 2_000)
+        #expect(try resumed() == "/resident")
+        try write("/native", to: native, at: 3_000)
+        #expect(try resumed() == "/native")
+        try Data("damaged".utf8).write(to: resident)
+        #expect(try resumed() == "/native")
+    }
+
     // Files written before the Swift 6 migration must stay readable.
     @Test func `existing history files still decode`() throws {
         let json = Data(#"{"previous":[{"1":"/a"}],"used":{"all":["/a"]}}"#.utf8)

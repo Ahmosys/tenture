@@ -195,7 +195,7 @@ func serve() throws -> Never {
     }
     guard let port = CFMessagePortCreateLocal(nil, residentPortName as CFString, receive, nil, nil)
     else { throw TentureError.residentDidNotStart }
-    try save(load(Files.nativeHistory, fallback: History()), to: Files.residentHistory)
+    try save(.resume(Files.residentHistory, orNewer: Files.nativeHistory), to: Files.residentHistory)
     CFMessagePortSetDispatchQueue(port, requests)
     log.notice("Started")
     withExtendedLifetime(port) { NSApplication.shared.run() }

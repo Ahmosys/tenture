@@ -4,25 +4,43 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow starts it on its own pull request, which does not trigger it.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# A new push replaces the run of the previous one.
+# A new push to a pull request replaces the run of the previous one. Every push to main is tested.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Workflows
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
+      - name: Scripts
+        run: shellcheck --severity=warning Scripts/*.sh Tests/*.sh
+
   test:
-    name: Xcode ${{ matrix.xcode }}
-    runs-on: macos-26
-    timeout-minutes: 15
+    name: ${{ matrix.runner }}, Xcode ${{ matrix.xcode }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # The oldest supported toolchain, with Swift 6.2, and the latest one of this image.
-        xcode: ["26.0.1", "26.6"]
+        include:
+          # The oldest supported toolchain, with Swift 6.2, on the oldest macOS available.
+          - { runner: macos-15, xcode: "26.0.1" }
+          - { runner: macos-26, xcode: "26.6", flags: "-Xswiftc -warnings-as-errors" }
+          - { runner: macos-26-intel, xcode: "26.6" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
     steps:
@@ -31,11 +49,24 @@ jobs:
           persist-credentials: false
       - run: swift --version
       - name: Build
-        run: swift build -c release
+        run: swift build -c release ${{ matrix.flags }}
       - name: Unit tests
         run: swift test
-      # They animate a real desktop, so only their syntax is checked here.
-      - name: Syntax of the end-to-end tests
-        run: |
-          sh -n Tests/ResidentTests.sh
-          sh -n Tests/NativeTests.sh
+
+  package:
+    name: Package and end-to-end test
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the archive
+        run: sh Scripts/package.sh dist
+      - name: Extract it
+        run: mkdir extracted && tar -xzf dist/tenture-*.tar.gz -C extracted
+      # The native test needs a real wallpaper to put back: it stays manual.
+      - name: End-to-end test of the resident
+        run: sh Tests/ResidentTests.sh "$PWD/extracted/tenture"

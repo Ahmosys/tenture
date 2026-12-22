@@ -47,6 +47,25 @@ struct SettingsTests {
         }
     }
 
+    @Test func `missing keys take their defaults, wrong values are errors`() throws {
+        try withDirectory { directory in
+            let file = directory.appendingPathComponent("config.json")
+            let defaults = Settings()
+            try Data("{}".utf8).write(to: file)
+            let empty = try load(file, fallback: Settings())
+            #expect(empty.directory == defaults.directory && empty.exclude.isEmpty)
+            #expect(empty.transition == defaults.transition && empty.duration == defaults.duration)
+
+            try Data(#"{"directory":"/walls"}"#.utf8).write(to: file)
+            try Settings.save(mode: .resident, to: file)
+            let partial = try load(file, fallback: Settings())
+            #expect(partial.directory == "/walls" && partial.mode == .resident && partial.duration == defaults.duration)
+
+            try Data(#"{"duration":"long"}"#.utf8).write(to: file)
+            #expect(throws: TentureError.self) { try load(file, fallback: Settings()) }
+        }
+    }
+
     @Test func `a damaged file is an error`() throws {
         try withDirectory { directory in
             let file = directory.appendingPathComponent("config.json")
@@ -64,6 +83,7 @@ struct SettingsTests {
             }
             var settings = Settings()
             settings.directory = directory.path
+            settings.exclude = ["avatars"]
             #expect(settings.images().map(\.lastPathComponent) == ["1.png", "2.JPG"])
             #expect(settings.images(collection: "b").map(\.lastPathComponent) == ["2.JPG"])
         }
@@ -91,6 +111,10 @@ struct SettingsTests {
             try Settings.save(mode: .resident, to: file)
             let saved = try load(file, fallback: Settings())
             #expect(saved.mode == .resident && saved.launchAtLogin == true)
+            // Finds a setting missing from the example, or forgotten in `Settings.init(from:)`.
+            for (name, value) in Mirror(reflecting: saved).children {
+                #expect(String(describing: value) != "nil", "\(name ?? "") was not read")
+            }
             #expect(try String(contentsOf: file, encoding: .utf8).contains("// Length of the animation"))
         }
     }

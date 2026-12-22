@@ -10,7 +10,7 @@ package struct Settings: Codable {
     /// Folder of the wallpapers. `~` is expanded.
     package var directory = "~/Pictures/walls"
     /// Top-level folders that random, pick and list ignore.
-    package var exclude = ["iphone-17", "avatars"]
+    package var exclude = [String]()
     /// Transition used when the command gives none.
     package var transition = Transition.random
     /// Length of the transition in seconds, from 0.1 to 5.
@@ -32,6 +32,23 @@ package struct Settings: Codable {
 
     /// Create the default settings.
     package init() {}
+
+    /// Read settings in which any key can be missing. Swift would otherwise require those that are not optional.
+    package init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        directory = try values.decodeIfPresent(String.self, forKey: .directory) ?? directory
+        exclude = try values.decodeIfPresent([String].self, forKey: .exclude) ?? exclude
+        transition = try values.decodeIfPresent(Transition.self, forKey: .transition) ?? transition
+        duration = try values.decodeIfPresent(Double.self, forKey: .duration) ?? duration
+        mode = try values.decodeIfPresent(WallpaperMode.self, forKey: .mode)
+        syncNative = try values.decodeIfPresent(Bool.self, forKey: .syncNative)
+        launchAtLogin = try values.decodeIfPresent(Bool.self, forKey: .launchAtLogin)
+        autoChange = try values.decodeIfPresent(Interval.self, forKey: .autoChange)
+        sorting = try values.decodeIfPresent(Sorting.self, forKey: .sorting)
+        scaling = try values.decodeIfPresent(Scaling.self, forKey: .scaling)
+        anchor = try values.decodeIfPresent(Anchor.self, forKey: .anchor)
+        background = try values.decodeIfPresent(HexColor.self, forKey: .background)
+    }
 
     /// Wallpaper folder as a URL.
     package var root: URL { URL(fileURLWithPath: (directory as NSString).expandingTildeInPath) }

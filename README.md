@@ -89,7 +89,7 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 | Key | Default | Role |
 |---|---|---|
 | `directory` | `"~/Pictures/walls"` | Folder of the wallpapers, with its subfolders |
-| `exclude` | `["iphone-17", "avatars"]` | Top-level folders to ignore |
+| `exclude` | `[]` | Top-level folders to ignore |
 | `transition` | `"random"` | Transition of a change |
 | `duration` | `1.1` | Length of the transition, in seconds |
 | `mode` | not set | `"resident"` or `"native"` |
@@ -101,7 +101,7 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 | `anchor` | `"center"` | Part of the image that `fill` keeps |
 | `background` | `"#000000"` | Color of the bars with `fit` |
 
-The file must contain the first four keys. An edit applies to the next change, without restarting anything.
+Every key is optional. An edit applies to the next change, without restarting anything.
 
 ## Limits
 

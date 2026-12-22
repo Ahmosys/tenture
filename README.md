@@ -1,5 +1,7 @@
 # Tenture
 
+[![CI](https://github.com/Ahmosys/tenture/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ahmosys/tenture/actions/workflows/ci.yml)
+
 Animated wallpaper changes for macOS, from the command line or a keyboard-driven picker.
 
 ![The four transitions, one after the other: grow, wipe, slide and fade](docs/transitions.gif)

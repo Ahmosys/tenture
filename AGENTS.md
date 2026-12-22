@@ -6,7 +6,7 @@ Read `docs/how-it-works.md` before changing the code: architecture, code map, ru
 
 ## Commands
 
-- `swift test`: unit tests. Safe at any time.
+- `swift test`: unit tests. Safe at any time. For a single suite: `swift test --filter HistoryTests`.
 - `swift build -c release`: replaces the executable the user runs every day. Ask first, then run `tenture stop`, build, and `tenture start`: the command and the resident must come from the same build.
 - `sh Tests/ResidentTests.sh`: end-to-end test. Animates the real desktop, and needs `tenture stop` first and `tenture start` after.
 - `swift -O Tests/Benchmark.swift`: animates the desktop for about two minutes. Same steps around it.
@@ -23,7 +23,7 @@ Its windows still cover the desktop while it runs. Native mode changes the real 
 
 ## Conventions
 
-- Only the Xcode Command Line Tools are available: no Xcode, and no SwiftUI `@State`.
+- Tenture must build with the Xcode Command Line Tools alone. Do not use SwiftUI's `@State`: its macro ships only with Xcode, so the build fails. Keep view state in an `@Observable` class, like `PickerModel`.
 - No third-party dependencies.
 - Logic goes in `TentureCore`, with unit tests. Anything that needs AppKit goes in `tenture`.
 - Measure speed and memory before and after a change to the resident or to image decoding.

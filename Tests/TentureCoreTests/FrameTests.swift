@@ -52,6 +52,16 @@ struct FrameTests {
         #expect(try decode(payload(), displays: ["1", "2", "3"]).0 == request)
     }
 
+    /// A phone stores a portrait photo as a turned landscape one.
+    @Test(arguments: [(1, 300, 200), (6, 200, 300), (8, 200, 300)])
+    func `turned photos still fill the area`(orientation: Int, width: Int, height: Int) throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try writeImage(to: file, width: 600, height: 400, orientation: orientation)
+        let image = try decodeImage(file.path, filling: CGSize(width: 200, height: 200))
+        #expect(image.width == width && image.height == height)
+    }
+
     @Test func `a missing file cannot be decoded`() {
         #expect(throws: TentureError.cannotDecode(path: "/missing")) {
             try decodeImage("/missing", filling: CGSize(width: 10, height: 10))

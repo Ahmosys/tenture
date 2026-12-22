@@ -15,7 +15,10 @@ package func decodeImage(_ path: String, filling size: CGSize, cache: Bool = tru
           let width = properties[kCGImagePropertyPixelWidth as String] as? CGFloat,
           let height = properties[kCGImagePropertyPixelHeight as String] as? CGFloat,
           width > 0, height > 0 else { throw .cannotDecode(path: path) }
-    let scale = min(1, max(size.width / width, size.height / height))
+    // Orientations 5 to 8 turn the image by a quarter, so it is shown with its sides swapped.
+    let orientation = properties[kCGImagePropertyOrientation as String] as? Int ?? 1
+    let shown = orientation >= 5 ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
+    let scale = min(1, max(size.width / shown.width, size.height / shown.height))
     let options: [CFString: Any] = [
         kCGImageSourceCreateThumbnailFromImageAlways: true,
         kCGImageSourceCreateThumbnailWithTransform: true,

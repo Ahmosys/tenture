@@ -4,13 +4,15 @@ import ImageIO
 import Testing
 @testable import TentureCore
 
-/// Write a plain 80x40 PNG.
-func writeImage(to file: URL) throws {
+/// Write a plain image, in the format of the file extension.
+func writeImage(to file: URL, width: Int = 80, height: Int = 40, orientation: Int = 1) throws {
     let context = try #require(CGContext(
-        data: nil, width: 80, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-    let output = try #require(CGImageDestinationCreateWithURL(file as CFURL, "public.png" as CFString, 1, nil))
-    CGImageDestinationAddImage(output, try #require(context.makeImage()), nil)
+    let type = file.pathExtension == "jpg" ? "public.jpeg" : "public.png"
+    let output = try #require(CGImageDestinationCreateWithURL(file as CFURL, type as CFString, 1, nil))
+    CGImageDestinationAddImage(output, try #require(context.makeImage()),
+                               [kCGImagePropertyOrientation: orientation] as CFDictionary)
     #expect(CGImageDestinationFinalize(output))
 }
 

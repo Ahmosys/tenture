@@ -1,17 +1,17 @@
 name: CodeQL
 
-# Looks for security problems in the code and in the workflows.
+# Looks for security problems in the code and in the workflows. Not on pull requests: the Swift analysis takes
+# about 15 minutes.
 on:
   push:
     branches: [main]
-  pull_request:
   schedule:
     - cron: "23 5 * * 1"
 
 permissions: {}
 
 concurrency:
-  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: codeql
   cancel-in-progress: true
 
 jobs:

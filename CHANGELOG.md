@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/Ahmosys/tenture/compare/v0.1.0...v0.2.0) (2026-12-24)
+
+
+### Features
+
+* install with Homebrew ([fb0bfe6](https://github.com/Ahmosys/tenture/commit/fb0bfe61e1c0d5a61c63f8a30a887a9d29dce7ae))
+* replace the background process after an update ([baae3fd](https://github.com/Ahmosys/tenture/commit/baae3fd989c68b0a74120471b7e07fa9231452a2))
+
 ## 0.1.0 (2026-12-22)
 
 First version of Tenture: animated wallpaper changes for macOS, from the command line or a keyboard-driven picker.

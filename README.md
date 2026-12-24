@@ -19,7 +19,45 @@ Tenture picks an image from a folder and reveals it on your screens with a trans
 
 ## Install
 
-Tenture targets macOS 14 or later, and is tested on macOS 27. Building it requires Swift 6.2 or later, which comes with Xcode 26 and needs macOS 15.6. The Command Line Tools are enough: `xcode-select --install`.
+Tenture targets macOS 14 or later, on Apple silicon and Intel, and is tested on macOS 27.
+
+1. Install it with [Homebrew](https://brew.sh):
+
+   ```sh
+   brew install ahmosys/tap/tenture
+   ```
+
+2. Create your settings, then set `directory` to your wallpaper folder:
+
+   ```sh
+   mkdir -p ~/.config/tenture
+   cp -n "$(brew --prefix)/share/tenture/config.example.jsonc" ~/.config/tenture/config.json
+   ln -s "$(brew --prefix)/share/tenture/config.schema.json" ~/.config/tenture/
+   ```
+
+3. Start the background process, now and at each login:
+
+   ```sh
+   tenture start
+   tenture login on
+   ```
+
+Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture previous` and `tenture pick` to keys with the launcher or hotkey app of your choice.
+
+**To update**, run `brew upgrade tenture`, then `tenture stop` and `tenture start`: the background process must come from the same version as the command.
+
+**To uninstall**, stop Tenture and remove its login agent first, then delete it and its files:
+
+```sh
+tenture login off
+tenture stop
+brew uninstall tenture
+rm -r ~/.config/tenture ~/Library/Application\ Support/Tenture ~/Library/Caches/Tenture
+```
+
+### Build from source
+
+Building requires Swift 6.2 or later, which comes with Xcode 26 and needs macOS 15.6. The Command Line Tools are enough: `xcode-select --install`.
 
 1. Download and build Tenture, in a folder that you will keep:
 
@@ -36,32 +74,9 @@ Tenture targets macOS 14 or later, and is tested on macOS 27. Building it requir
    exec "/path/to/tenture/.build/release/tenture" "$@"
    ```
 
-3. Create your settings, then set `directory` to your wallpaper folder:
+3. Follow the steps 2 and 3 above, with the `config.example.jsonc` and `config.schema.json` of the repository. Give `ln` the full path of the schema.
 
-   ```sh
-   mkdir -p ~/.config/tenture
-   cp -n config.example.jsonc ~/.config/tenture/config.json
-   ln -s "$PWD/config.schema.json" ~/.config/tenture/
-   ```
-
-4. Start the background process, now and at each login:
-
-   ```sh
-   tenture start
-   tenture login on
-   ```
-
-Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture previous` and `tenture pick` to keys with the launcher or hotkey app of your choice.
-
-**To update**, run `tenture stop`, `git pull`, build again, then run `tenture start`.
-
-**To uninstall**, stop Tenture and remove its login agent, then delete its files, your script and the folder of the repository:
-
-```sh
-tenture login off
-tenture stop
-rm -r ~/.config/tenture ~/Library/Application\ Support/Tenture ~/Library/Caches/Tenture
-```
+To update, run `tenture stop`, `git pull`, build again, then run `tenture start`. To uninstall, follow the steps above without `brew`, then delete your script and the folder of the repository.
 
 ## Commands
 

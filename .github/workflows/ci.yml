@@ -70,3 +70,14 @@ jobs:
       # The native test needs a real wallpaper to put back: it stays manual.
       - name: End-to-end test of the resident
         run: sh Tests/ResidentTests.sh "$PWD/extracted/tenture"
+      - name: Install it with Homebrew
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          brew tap-new --no-git tenture/test
+          formula="$(brew --repository tenture/test)/Formula/tenture.rb"
+          archive=$(echo "$PWD"/dist/tenture-*.tar.gz)
+          sh Scripts/formula.sh "$archive" "file://$archive" > "$formula"
+          brew style tenture/test/tenture
+          brew install tenture/test/tenture
+          brew test tenture/test/tenture

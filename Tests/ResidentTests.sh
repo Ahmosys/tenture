@@ -63,6 +63,19 @@ sleep 14
 test "$(first)" = "$home/own/y.png"
 test "$(others)" = "$shared"
 
+echo "- A command after each change, by hand then by the slideshow"
+printf '#!/bin/sh\necho "$TENTURE_WALLPAPER" >> "%s/changes"\necho printed\n' "$home" > "$home/on-change.sh"
+chmod +x "$home/on-change.sh"
+settings ", \"onChange\": \"$home/on-change.sh\""
+"$tenture" set "$home/common/b.png" | grep Completed
+sleep 1
+test "$(cat "$home/changes")" = "$home/common/b.png"
+grep -x printed "$home/Library/Application Support/Tenture/on-change.log"
+settings ", \"onChange\": \"$home/on-change.sh\", \"autoChange\": \"10s\", \"sorting\": \"ascending\""
+"$tenture" auto resume | grep 'every 10s'
+sleep 13
+test "$(sed -n 2p "$home/changes")" = "$home/common/c.png"
+
 echo "- A mistake in the settings"
 settings ', "sorting": "asc"'
 "$tenture" next 2>&1 | grep 'The last valid settings apply'

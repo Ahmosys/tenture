@@ -111,6 +111,7 @@ struct SettingsTests {
         #expect(settings.transition == defaults.transition && settings.duration == defaults.duration)
         #expect(settings.syncNative == true && settings.launchAtLogin == false && settings.mode == nil)
         #expect(settings.autoChange == .off && settings.sorting == .random && settings.layout == defaults.layout && settings.displays.isEmpty)
+        #expect(settings.onChange == "")
 
         try withDirectory { directory in
             let file = directory.appendingPathComponent("config.json")

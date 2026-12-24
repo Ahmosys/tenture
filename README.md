@@ -15,6 +15,7 @@ Tenture picks an image from a folder and reveals it on your screens with a trans
 - **Slideshow**: automatic changes, in random or alphabetical order, with pause and resume, together or for each screen
 - **Several screens**: the same image everywhere, or a different one on each
 - **Placement**: fill, fit or stretch, and the part of the image to keep
+- **Your own command after a change**: to match the colors of your terminal, for example
 - **Light**: native Swift, no third-party dependencies, no CPU use when idle
 
 ## Install
@@ -132,6 +133,7 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 | `scaling` | `"fill"` | How an image is adapted to the screen |
 | `anchor` | `"center"` | Part of the image that `fill` keeps |
 | `background` | `"#000000"` | Color of the bars with `fit` |
+| `onChange` | `""` | [Command](docs/guide.md#a-command-after-each-change) to run after a change |
 | `displays` | `{}` | `directory`, `autoChange` and `sorting` of [a single screen](docs/guide.md#a-slideshow-for-each-screen) |
 
 With the `$schema` line of the example, editors such as VS Code and Zed explain each key, suggest its values and point out mistakes. It reads [config.schema.json](config.schema.json), linked during the installation.

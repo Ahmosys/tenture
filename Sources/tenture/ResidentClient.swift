@@ -115,7 +115,7 @@ struct ResidentClient {
     private static func launch(with agent: LoginItem?) throws -> ResidentClient {
         if let agent, agent.launch(), let client = try waitUntilReady() { return client }
         // No agent, or launchd refused it: the user can block it in System Settings.
-        let pid = try spawnDetached(["serve"])
+        let pid = try spawnDetached(executablePath(), ["serve"])
         guard let client = try waitUntilReady(pid) else { throw TentureError.residentDidNotStart }
         return client
     }
@@ -134,32 +134,5 @@ struct ResidentClient {
             usleep(50_000)
         }
         return nil
-    }
-
-    /// Launch this executable in the background, in its own session.
-    ///
-    /// `Foundation.Process` keeps the child in the caller's session, so closing the terminal could take the
-    /// resident with it.
-    private static func spawnDetached(_ arguments: [String]) throws -> pid_t {
-        guard let executable = Bundle.main.executablePath else { throw TentureError.residentDidNotStart }
-        var attributes: posix_spawnattr_t?
-        var actions: posix_spawn_file_actions_t?
-        posix_spawnattr_init(&attributes)
-        posix_spawn_file_actions_init(&actions)
-        defer {
-            posix_spawnattr_destroy(&attributes)
-            posix_spawn_file_actions_destroy(&actions)
-        }
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT))
-        for descriptor in 0...2 as ClosedRange<Int32> {
-            posix_spawn_file_actions_addopen(&actions, descriptor, "/dev/null", O_RDWR, 0)
-        }
-        var argv = ([executable] + arguments).map { strdup($0) } + [nil]
-        var environment = ProcessInfo.processInfo.environment.map { strdup("\($0)=\($1)") } + [nil]
-        defer { (argv + environment).forEach { free($0) } }
-        var pid: pid_t = 0
-        let code = posix_spawn(&pid, executable, &actions, &attributes, &argv, &environment)
-        guard code == 0 else { throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO) }
-        return pid
     }
 }

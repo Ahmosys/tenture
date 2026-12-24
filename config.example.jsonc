@@ -50,6 +50,10 @@
   // Color of the bars with "fit", as "#rrggbb".
   "background": "#000000",
 
+  // Command to run after each change, such as a script that adapts the colors of your terminal. "" for none.
+  // It finds the path of the image in $TENTURE_WALLPAPER.
+  "onChange": "",
+
   // Displays with their own slideshow. A display is designated by its name, a part of it, or its ID:
   // see `tenture current`. Keys left out use the general settings above. For example:
   //   "displays": {

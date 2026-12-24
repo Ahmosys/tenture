@@ -133,6 +133,11 @@
       "patternErrorMessage": "Write a color as #rrggbb.",
       "default": "#000000"
     },
+    "onChange": {
+      "description": "Command to run after each change, with /bin/sh. It finds the path of the image in $TENTURE_WALLPAPER, and the names of the screens in $TENTURE_DISPLAYS. Empty for none.",
+      "type": "string",
+      "default": ""
+    },
     "displays": {
       "description": "Displays with their own slideshow. The key designates a display by its name, a part of it, or its ID: see tenture current",
       "type": "object",

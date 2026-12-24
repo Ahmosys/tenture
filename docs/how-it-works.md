@@ -13,6 +13,7 @@ sequenceDiagram
     C->>R: Ask for the displays and wallpapers
     R-->>C: State
     C->>C: Choose the image, decode it
+    C->>C: Start onChange
     C->>R: Send the pixels
     par Animation
         R->>R: Animate the screens to change
@@ -20,7 +21,7 @@ sequenceDiagram
         C->>C: Decode the next image to disk
     end
     R-->>C: Done
-    C->>C: Save the history, start onChange, exit
+    C->>C: Save the history, exit
     R->>M: Update the hidden wallpaper, 1 second later
 ```
 

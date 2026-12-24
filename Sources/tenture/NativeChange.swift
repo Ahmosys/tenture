@@ -10,9 +10,10 @@ import TentureCore
 ///   - request: Wallpaper of each display, with the effect and its duration.
 ///   - current: Wallpapers shown before the change.
 ///   - screens: Screens to update. The others are left alone.
+///   - willAnimate: Runs once the images are decoded, just before the animation.
 ///   - save: Persists the history. Called only when every screen was updated.
 func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [NSScreen],
-                    save: () throws -> Void) async throws {
+                    willAnimate: () -> Void, save: () throws -> Void) async throws {
     // The cover must match what macOS draws below, and macOS has no anchor.
     var layout = request.layout
     layout.anchor = .center
@@ -45,6 +46,7 @@ func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [
     // until the destination hides the native update.
     let covered = stages.filter(\.isCovered)
     let uncovered = stages.filter { !$0.isCovered }
+    willAnimate()
     await withCheckedContinuation { continuation in
         Stage.transition(stages, effect: request.effect, seconds: request.seconds, layout: layout,
                          image: { destinations[$0.screen.displayID]! }) { continuation.resume() }

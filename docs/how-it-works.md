@@ -84,6 +84,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 - **Never decode an image in the resident.** The caches of the image decoder would stay in its memory. This is also why the slideshow runs a separate command.
 - **The command and the resident come from the same build.** Their messages have no version number.
 - **Load the launchd agent again at each start.** macOS refuses to run an agent whose executable was rebuilt since it was loaded.
+- **Keep the path the command was run with.** With Homebrew it is a link that survives updates, while the folder it leads to is deleted. The login agent and the slideshow use this path, so do not resolve its links.
 - **Do not use `@State`.** This SwiftUI macro needs Xcode, and the Command Line Tools must be enough.
 
 ## Making a change
@@ -103,7 +104,7 @@ Each fact has one home: commands and settings in the README, behavior in the [gu
 swift test                      # unit tests, never touch the desktop
 ```
 
-GitHub Actions runs them at each push to `main` and on pull requests, with the oldest and the latest supported Xcode, on Apple silicon and Intel. It also builds the archive of a release, and runs the resident test below with it.
+GitHub Actions runs them at each push to `main` and on pull requests, with the oldest and the latest supported Xcode, on Apple silicon and Intel. It also builds the archive of a release, runs the resident test below with it, and installs it with Homebrew.
 
 The end-to-end tests animate the real desktop. They need a release build and a stopped resident, and use a temporary home folder instead of your settings and history:
 

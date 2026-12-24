@@ -1,7 +1,7 @@
 name: Release
 
 # Keeps a pull request open with the next version and its changelog. Merging it creates the tag and a draft
-# release, which is published once its archive is attached.
+# release, which is published once its archive is attached. The Homebrew formula follows.
 on:
   push:
     branches: [main]
@@ -68,3 +68,41 @@ jobs:
         run: |
           gh release upload "$TAG" dist/*.tar.gz dist/*.sha256 --clobber --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+
+  # A separate job: it can run again without building another archive, whose checksum would differ.
+  homebrew:
+    needs: [release-please, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Ahmosys/homebrew-tap
+          path: tap
+          # Deploy key that can only write to the tap. The push below needs it to stay configured.
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+          persist-credentials: true
+      - name: Write the formula of the published archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --pattern '*.tar.gz' --dir dist --repo "$GITHUB_REPOSITORY"
+          mkdir -p tap/Formula
+          sh Scripts/formula.sh dist/tenture-*.tar.gz > tap/Formula/tenture.rb
+      - name: Push it to the tap
+        working-directory: tap
+        run: |
+          git add Formula/tenture.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "feat: update tenture to ${TAG#v}"
+          git push

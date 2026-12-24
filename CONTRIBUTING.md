@@ -4,7 +4,7 @@ Bug reports, ideas and pull requests are welcome. For a large change, open an is
 
 ## Set up
 
-Follow the [installation](README.md#install), then read [How it works](docs/how-it-works.md): it has the code map, the rules to keep, and the files to edit for a new command, setting or transition.
+[Build Tenture from source](README.md#build-from-source), then read [How it works](docs/how-it-works.md): it has the code map, the rules to keep, and the files to edit for a new command, setting or transition.
 
 ## Make a change
 
@@ -35,8 +35,8 @@ For example, a renamed setting or a removed option is a breaking change. A new s
 
 ### Publish a version
 
-[release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and its changelog, written from the commits. Merge it once its CI passes: the release workflow creates the tag, builds the archive for Apple silicon and Intel, and publishes the release with it. Do not edit the version number or `CHANGELOG.md` elsewhere. In `release-please-config.json`, only the types that lead to a release are visible in the changelog: showing another one would make it publish versions too.
+[release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and its changelog, written from the commits. Merge it once its CI passes: the release workflow creates the tag, builds the archive for Apple silicon and Intel, publishes the release with it, then updates the formula in [homebrew-tap](https://github.com/Ahmosys/homebrew-tap). Do not edit the version number or `CHANGELOG.md` elsewhere. In `release-please-config.json`, only the types that lead to a release are visible in the changelog: showing another one would make it publish versions too.
 
-If the workflow fails, the release stays a draft: run its failed job again. `sh Scripts/package.sh` builds the same archive locally, in `.build/package`.
+If a job of the workflow fails, run that job again, not the others. The release stays a draft until its archive is attached. `sh Scripts/package.sh` builds the same archive locally, in `.build/package`, and `sh Scripts/formula.sh ARCHIVE` prints its formula.
 
 The archive is not signed with an Apple developer account. Anyone can check that it comes from this repository with `gh attestation verify FILE --repo Ahmosys/tenture`.

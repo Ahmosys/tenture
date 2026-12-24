@@ -1,6 +1,6 @@
 import Foundation
 
-/// The user's command to run after a change: the `onChange` setting.
+/// The user's command to run at each change: the `onChange` setting.
 ///
 /// It runs once for each new image. The image is given in the environment and never becomes part of the
 /// command, so a file name cannot be read as shell code.
@@ -10,7 +10,7 @@ package struct ChangeCommand: Equatable {
     /// Names of the displays that show it.
     package let displays: [String]
 
-    /// Return what to run for the wallpapers that a change gave to the displays, sorted by path.
+    /// Return what to run for the wallpapers that a change gives to the displays, sorted by path.
     package static func all(for wallpapers: Snapshot, on displays: [Display]) -> [ChangeCommand] {
         Set(wallpapers.values).sorted().map { path in
             ChangeCommand(path: path, displays: displays.filter { wallpapers[$0.id] == path }.map(\.name))

@@ -39,7 +39,7 @@ package struct Settings: Codable {
     package var anchor: Anchor?
     /// Color of the bars around the image with `fit`. `nil` means black.
     package var background: HexColor?
-    /// Command to run after a change. `nil` or an empty text means none.
+    /// Command to run when a change starts. `nil` or an empty text means none.
     package var onChange: String?
     /// Displays with their own slideshow, by ID, name or part of a name.
     package var displays = [String: DisplaySettings]()

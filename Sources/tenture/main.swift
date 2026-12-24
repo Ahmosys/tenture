@@ -183,12 +183,16 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     /// Return the displays that will show an image.
     func displays(showing path: String) -> [Display] { targets.filter { destinations[$0.id] == path } }
 
-    /// Record a change that succeeded, then run the command of the user.
+    /// Record a change that succeeded.
     func finish() throws {
         history.markChanged(destinations.keys, at: .now)
         try save(history, to: historyFile)
+    }
+
+    /// Run the command of the user. It starts with the animation, so that what it changes follows the wallpaper.
+    func runCommand() {
         guard let command = settings.onChange, !command.isEmpty else { return }
-        // The wallpaper has changed: a command that cannot start is not a failure of the change.
+        // A command that cannot start is not a failure of the change.
         do { try ChangeCommand.run(command, for: ChangeCommand.all(for: destinations, on: targets), log: Files.changeLog) }
         catch { warn("onChange: \(error.localizedDescription)") }
     }
@@ -211,6 +215,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
         // The animation leaves this process idle for long enough to decode the next images.
         let preparation = DispatchGroup()
         for work in images.preparations { DispatchQueue.global(qos: .userInitiated).async(group: preparation) { work.run() } }
+        runCommand()
         try resident.render(request, images: decoded)
         try finish()
         print("Completed \(effect.rawValue) on \(destinations.count) display(s) in resident mode")
@@ -221,7 +226,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     let screens = try connectedScreens().filter { destinations[$0.displayID] != nil }
     // Exits the process, which also releases the change lock.
     runApp(timeout: .seconds(20)) {
-        try await changeNatively(request, from: current, screens: screens, save: finish)
+        try await changeNatively(request, from: current, screens: screens, willAnimate: runCommand, save: finish)
         print("Completed \(effect.rawValue) on \(screens.count) display(s)")
     }
 }

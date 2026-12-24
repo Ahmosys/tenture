@@ -134,7 +134,7 @@
       "default": "#000000"
     },
     "onChange": {
-      "description": "Command to run after each change, with /bin/sh. It finds the path of the image in $TENTURE_WALLPAPER, and the names of the screens in $TENTURE_DISPLAYS. Empty for none.",
+      "description": "Command to run at each change, when the transition starts, with /bin/sh. It finds the path of the image in $TENTURE_WALLPAPER, and the names of the screens in $TENTURE_DISPLAYS. Empty for none.",
       "type": "string",
       "default": ""
     },

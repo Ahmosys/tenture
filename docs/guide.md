@@ -96,9 +96,9 @@ By default, the slideshow gives the same image to all screens. List a screen in 
 
 Two different images use more memory than a shared one, and each listed screen keeps its next image on disk.
 
-## A command after each change
+## A command at each change
 
-`onChange` is a command that Tenture runs once the new wallpaper is in place, whether you or the slideshow changed it:
+`onChange` is a command that Tenture runs when the transition to a new wallpaper starts, whether you or the slideshow asked for it. The colors of your terminal can then change along with the wallpaper, for example:
 
 ```jsonc
 "onChange": "~/.config/tenture/on-change.sh"
@@ -120,7 +120,7 @@ ln -sf "$TENTURE_WALLPAPER" ~/.config/tenture/current-wallpaper
 
 - **Several images**: when a change gives different images to your screens, the command runs once for each image, one after the other.
 - **The same image again**, chosen with `set` for example, also runs it. This is handy to try your script.
-- **Read the image from `TENTURE_WALLPAPER`**, not from macOS: in resident mode, macOS gets the new wallpaper about a second later, or never without `syncNative`.
+- **Read the image from `TENTURE_WALLPAPER`**, not from macOS: in resident mode, macOS gets the new wallpaper about a second after the transition, or never without `syncNative`.
 - **Use full paths**, such as `/opt/homebrew/bin/wal`: the slideshow and most hotkey apps do not have the `PATH` of your terminal.
 - **Nothing waits for it.** After quick changes, two commands can run at the same time.
 - **Do not change the wallpaper from it**: that change would run the command again, without end.

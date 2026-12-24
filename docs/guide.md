@@ -104,12 +104,12 @@ Two different images use more memory than a shared one, and each listed screen k
 "onChange": "~/.config/tenture/on-change.sh"
 ```
 
-It runs with `/bin/sh`, once for each new image, and finds these variables:
+It runs with `/bin/sh`, and finds these variables:
 
 | Variable | Content |
 |---|---|
 | `TENTURE_WALLPAPER` | Path of the image |
-| `TENTURE_DISPLAYS` | Names of the screens that changed to this image, one per line |
+| `TENTURE_DISPLAYS` | Names of the screens that this change gave the image to, one per line |
 
 For example, this script keeps a link to the last wallpaper, for other programs to open. Make yours executable with `chmod +x`:
 
@@ -118,6 +118,9 @@ For example, this script keeps a link to the last wallpaper, for other programs 
 ln -sf "$TENTURE_WALLPAPER" ~/.config/tenture/current-wallpaper
 ```
 
+- **Several images**: when a change gives different images to your screens, the command runs once for each image, one after the other.
+- **The same image again**, chosen with `set` for example, also runs it. This is handy to try your script.
+- **Read the image from `TENTURE_WALLPAPER`**, not from macOS: in resident mode, macOS gets the new wallpaper about a second later, or never without `syncNative`.
 - **Use full paths**, such as `/opt/homebrew/bin/wal`: the slideshow and most hotkey apps do not have the `PATH` of your terminal.
 - **Nothing waits for it.** After quick changes, two commands can run at the same time.
 - **Do not change the wallpaper from it**: that change would run the command again, without end.

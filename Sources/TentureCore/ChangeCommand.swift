@@ -17,19 +17,21 @@ package struct ChangeCommand: Equatable {
         }
     }
 
-    /// Variables added to the environment of the command.
-    package var environment: [String: String] {
-        ["TENTURE_WALLPAPER": path, "TENTURE_DISPLAYS": displays.joined(separator: "\n")]
-    }
+    /// Shell script that runs the command, its `$0`, for each pair of arguments: an image and its displays.
+    private static let loop = """
+        while [ $# -gt 0 ]; do
+            TENTURE_WALLPAPER=$1 TENTURE_DISPLAYS=$2 /bin/sh -c "$0"
+            shift 2
+        done
+        """
 
-    /// Start a command with `/bin/sh` for each image, without waiting for it.
+    /// Run a command with `/bin/sh` for each image, one after the other, without waiting for the end.
     ///
     /// - Parameter log: File that receives what the commands print. It is emptied first.
     package static func run(_ command: String, for changes: [ChangeCommand], log: URL) throws {
         try Data().write(to: log)
-        for change in changes {
-            _ = try spawnDetached("/bin/sh", ["-c", command], environment: change.environment, output: log.path)
-        }
+        let arguments = changes.flatMap { [$0.path, $0.displays.joined(separator: "\n")] }
+        _ = try spawnDetached("/bin/sh", ["-c", loop, command] + arguments, output: log.path)
     }
 }
 
@@ -38,11 +40,8 @@ package struct ChangeCommand: Equatable {
 /// `Foundation.Process` keeps the child in the caller's session, so closing the terminal could take the child
 /// with it. The child gets none of the caller's open files, such as the change lock.
 ///
-/// - Parameters:
-///   - environment: Variables added to those of this process.
-///   - output: File to which the program adds what it prints. Nothing is kept by default.
-package func spawnDetached(_ executable: String, _ arguments: [String], environment added: [String: String] = [:],
-                           output: String = "/dev/null") throws -> pid_t {
+/// - Parameter output: File to which the program adds what it prints. Nothing is kept by default.
+package func spawnDetached(_ executable: String, _ arguments: [String], output: String = "/dev/null") throws -> pid_t {
     var attributes: posix_spawnattr_t?
     var actions: posix_spawn_file_actions_t?
     posix_spawnattr_init(&attributes)
@@ -56,9 +55,8 @@ package func spawnDetached(_ executable: String, _ arguments: [String], environm
     for descriptor in 1...2 as ClosedRange<Int32> {
         posix_spawn_file_actions_addopen(&actions, descriptor, output, O_WRONLY | O_CREAT | O_APPEND, 0o600)
     }
-    let variables = ProcessInfo.processInfo.environment.merging(added) { $1 }
     var argv = ([executable] + arguments).map { strdup($0) } + [nil]
-    var environment = variables.map { strdup("\($0)=\($1)") } + [nil]
+    var environment = ProcessInfo.processInfo.environment.map { strdup("\($0)=\($1)") } + [nil]
     defer { (argv + environment).forEach { free($0) } }
     var pid: pid_t = 0
     let code = posix_spawn(&pid, executable, &actions, &attributes, &argv, &environment)

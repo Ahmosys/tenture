@@ -130,7 +130,10 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     let effect = (options.transition ?? settings.transition).resolved()
 
     if !options.dryRun {
-        if settings.mode == .resident { try ResidentClient.start(with: usableLoginItem(settings)) }
+        // Without a mode, a running resident is used, and replaced after an update.
+        if settings.mode == .resident || (settings.mode == nil && ResidentClient.isRunning) {
+            try ResidentClient.start(with: usableLoginItem(settings))
+        }
         if settings.mode == .native { try ResidentClient.stop() }
     }
     let resident = ResidentClient()

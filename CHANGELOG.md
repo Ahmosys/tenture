@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Ahmosys/tenture/compare/v0.2.0...v0.3.0) (2026-12-24)
+
+
+### Features
+
+* run a command after each wallpaper change ([0639411](https://github.com/Ahmosys/tenture/commit/0639411c5a4c314b1c11edfa81f980779074dddd))
+
 ## [0.2.0](https://github.com/Ahmosys/tenture/compare/v0.1.0...v0.2.0) (2026-12-24)
 
 

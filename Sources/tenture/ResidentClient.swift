@@ -6,6 +6,8 @@ nonisolated enum ResidentMessage: Int32 { case state, render, stop, slideshow }
 
 /// Displays and the wallpaper on each one.
 nonisolated struct DesktopState: Codable {
+    /// Version of the process that made this state. `nil` for 0.1.0, which did not send it.
+    var version: String? = Command.versionNumber
     /// Connected displays.
     var displays = [Display]()
     /// Wallpaper of each display. An unknown one is left out.
@@ -92,11 +94,25 @@ struct ResidentClient {
 
     /// Return a client for the running resident, starting it first when needed.
     ///
+    /// A resident of another version, left running by an update, is replaced. The pauses that the user asked
+    /// for are kept.
+    ///
     /// - Parameter agent: Login agent of this executable, when the settings allow it to run. launchd then
     ///   owns the resident, which no longer depends on the program that called the CLI.
     @discardableResult
     static func start(with agent: LoginItem?) throws -> ResidentClient {
-        if let client = ResidentClient() { return client }
+        guard let running = ResidentClient() else { return try launch(with: agent) }
+        let state = try running.state()
+        if state.version == Command.versionNumber { return running }
+        // It answers its messages one at a time, so a transition in progress ends first.
+        try stop()
+        let client = try launch(with: agent)
+        for (display, pause) in state.pauses where pause == .requested { _ = try client.slideshow(.pause, on: display) }
+        return client
+    }
+
+    /// Start a resident and return its client.
+    private static func launch(with agent: LoginItem?) throws -> ResidentClient {
         if let agent, agent.launch(), let client = try waitUntilReady() { return client }
         // No agent, or launchd refused it: the user can block it in System Settings.
         let pid = try spawnDetached(["serve"])

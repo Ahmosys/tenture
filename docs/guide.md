@@ -13,6 +13,8 @@ How each feature behaves. The commands and settings are listed in the [README](.
 
 `tenture start` and `tenture stop` switch between the two and save `mode`. Without this setting, the resident is used only while it is running.
 
+After an update, the next wallpaper change replaces the resident with the new version, and so does `tenture start`. A slideshow that you paused stays paused.
+
 In resident mode, macOS keeps its own wallpaper below the one Tenture draws. The login screen shows it, and so do some screenshot tools. The resident therefore updates it 1 second after the last change, unless `syncNative` is `false`. If your Spaces have different wallpapers, each one is updated when you visit it.
 
 ## Changing the wallpaper
@@ -119,7 +121,7 @@ In native mode nothing runs in the background, so a command that needs the setti
 | Problem | Solution |
 |---|---|
 | `tenture status` says `Native`, but you want the resident | Run `tenture start` |
-| Odd errors after an update | The command and the resident come from different builds: `tenture stop`, then `tenture start` |
+| Odd errors after a build from source | The command and the resident come from different builds: `tenture stop`, then `tenture start` |
 | The wallpaper no longer changes by itself | Run `tenture auto`: it shows the interval, and any pause |
 | Something fails in the background | Read the logs, with the command below |
 

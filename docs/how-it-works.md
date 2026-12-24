@@ -25,7 +25,7 @@ sequenceDiagram
 ```
 
 1. **Lock.** Changes run one at a time. While one runs, only the latest waiting request is kept.
-2. **Start.** If `mode` is `resident` and the resident is not running, the command starts it.
+2. **Start.** If `mode` is `resident` and the resident is not running, the command starts it. If it runs another version, the command replaces it.
 3. **Choice.** The settings, the history and the current wallpapers decide the image.
 4. **Pixels.** `random` and `next` usually find their image already decoded on disk. Other changes decode it now.
 5. **Animation.** The resident copies the pixels to graphics memory once, shared by the screens that show the image, and animates them together.
@@ -82,7 +82,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 ## Rules to keep
 
 - **Never decode an image in the resident.** The caches of the image decoder would stay in its memory. This is also why the slideshow runs a separate command.
-- **The command and the resident come from the same build.** Their messages have no version number.
+- **The command and the resident come from the same build.** Only the version number is compared, so stop the resident before you build. After an update, commands can still talk to the previous resident until a change replaces it: keep the `state`, `stop` and `slideshow` messages compatible. Only `render` can change freely.
 - **Load the launchd agent again at each start.** macOS refuses to run an agent whose executable was rebuilt since it was loaded.
 - **Keep the path the command was run with.** With Homebrew it is a link that survives updates, while the folder it leads to is deleted. The login agent and the slideshow use this path, so do not resolve its links.
 - **Do not use `@State`.** This SwiftUI macro needs Xcode, and the Command Line Tools must be enough.

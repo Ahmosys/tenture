@@ -35,9 +35,6 @@ class Tenture < Formula
         mkdir -p ~/.config/tenture
         cp -n #{opt_pkgshare}/config.example.jsonc ~/.config/tenture/config.json
         ln -s #{opt_pkgshare}/config.schema.json ~/.config/tenture/
-
-      After an upgrade, restart the background process if you use it:
-        tenture stop && tenture start
     EOS
   end
 

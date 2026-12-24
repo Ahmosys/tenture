@@ -44,7 +44,7 @@ Tenture targets macOS 14 or later, on Apple silicon and Intel, and is tested on 
 
 Tenture has no keyboard shortcuts of its own. Bind `tenture random`, `tenture previous` and `tenture pick` to keys with the launcher or hotkey app of your choice.
 
-**To update**, run `brew upgrade tenture`, then `tenture stop` and `tenture start`: the background process must come from the same version as the command.
+**To update**, run `brew upgrade tenture`. The background process moves to the new version at the next wallpaper change, or at once with `tenture start`.
 
 **To uninstall**, stop Tenture and remove its login agent first, then delete it and its files:
 

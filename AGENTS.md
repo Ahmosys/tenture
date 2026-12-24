@@ -7,7 +7,7 @@ Read `docs/how-it-works.md` before changing the code: architecture, code map, ru
 ## Commands
 
 - `swift test`: unit tests. Safe at any time. For a single suite: `swift test --filter HistoryTests`.
-- `swift build -c release`: replaces the executable the user runs every day. Ask first, then run `tenture stop`, build, and `tenture start`: the command and the resident must come from the same build.
+- `swift build -c release`: builds `.build/release/tenture`. The user runs the version installed by Homebrew, `/opt/homebrew/bin/tenture`, which a build does not touch. To let them try a build, ask first, then run `tenture stop` and `.build/release/tenture start`. Go back with `.build/release/tenture stop` and `tenture start`.
 - `sh Tests/ResidentTests.sh`: end-to-end test of the resident. Animates the real desktop, and needs `tenture stop` first and `tenture start` after.
 - `sh Tests/NativeTests.sh`: same for native mode. Changes the real macOS wallpaper, then puts it back: ask first.
 - `swift -O Tests/Benchmark.swift`: animates the desktop for about two minutes. Same steps around it.

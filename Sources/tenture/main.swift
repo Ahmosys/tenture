@@ -14,6 +14,8 @@ nonisolated enum Files {
     static let nativeHistory = storage.appendingPathComponent("history.json")
     /// History of the resident, kept across restarts. See `History.replacing(_:ifOlderThan:)`.
     static let residentHistory = storage.appendingPathComponent("resident-history.json")
+    /// What the `onChange` command printed after the last change.
+    static let changeLog = storage.appendingPathComponent("on-change.log")
     /// Agent that starts the resident at login.
     static let loginItem = LoginItem(directory: home.appendingPathComponent("Library/LaunchAgents"))
     /// Thumbnails of the picker. macOS or the user can delete them.
@@ -181,6 +183,16 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     /// Return the displays that will show an image.
     func displays(showing path: String) -> [Display] { targets.filter { destinations[$0.id] == path } }
 
+    /// Record a change that succeeded, then run the command of the user.
+    func finish() throws {
+        history.markChanged(destinations.keys, at: .now)
+        try save(history, to: historyFile)
+        guard let command = settings.onChange, !command.isEmpty else { return }
+        // The wallpaper has changed: a command that cannot start is not a failure of the change.
+        do { try ChangeCommand.run(command, for: ChangeCommand.all(for: destinations, on: targets), log: Files.changeLog) }
+        catch { warn("onChange: \(error.localizedDescription)") }
+    }
+
     let isChosen = if case .set = selection { true } else { false }
     let request = RenderRequest(paths: destinations, effect: effect, seconds: seconds,
                                 layout: options.layout(over: settings.layout), isChosen: isChosen)
@@ -200,8 +212,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
         let preparation = DispatchGroup()
         for work in images.preparations { DispatchQueue.global(qos: .userInitiated).async(group: preparation) { work.run() } }
         try resident.render(request, images: decoded)
-        history.markChanged(destinations.keys, at: .now)
-        try save(history, to: historyFile)
+        try finish()
         print("Completed \(effect.rawValue) on \(destinations.count) display(s) in resident mode")
         preparation.wait()
         PreparedImage.removeUnused(keeping: groups, in: Files.caches)
@@ -210,10 +221,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     let screens = try connectedScreens().filter { destinations[$0.displayID] != nil }
     // Exits the process, which also releases the change lock.
     runApp(timeout: .seconds(20)) {
-        try await changeNatively(request, from: current, screens: screens) {
-            history.markChanged(destinations.keys, at: .now)
-            try save(history, to: historyFile)
-        }
+        try await changeNatively(request, from: current, screens: screens, save: finish)
         print("Completed \(effect.rawValue) on \(screens.count) display(s)")
     }
 }

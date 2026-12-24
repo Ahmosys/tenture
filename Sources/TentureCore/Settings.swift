@@ -39,6 +39,8 @@ package struct Settings: Codable {
     package var anchor: Anchor?
     /// Color of the bars around the image with `fit`. `nil` means black.
     package var background: HexColor?
+    /// Command to run after a change. `nil` or an empty text means none.
+    package var onChange: String?
     /// Displays with their own slideshow, by ID, name or part of a name.
     package var displays = [String: DisplaySettings]()
 
@@ -63,6 +65,7 @@ package struct Settings: Codable {
         scaling = try values.decodeIfPresent(Scaling.self, forKey: .scaling)
         anchor = try values.decodeIfPresent(Anchor.self, forKey: .anchor)
         background = try values.decodeIfPresent(HexColor.self, forKey: .background)
+        onChange = try values.decodeIfPresent(String.self, forKey: .onChange)
         displays = try values.decodeIfPresent([String: DisplaySettings].self, forKey: .displays) ?? displays
     }
 

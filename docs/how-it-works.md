@@ -20,7 +20,7 @@ sequenceDiagram
         C->>C: Decode the next image to disk
     end
     R-->>C: Done
-    C->>C: Save the history, exit
+    C->>C: Save the history, start onChange, exit
     R->>M: Update the hidden wallpaper, 1 second later
 ```
 
@@ -55,6 +55,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `Images`, `PreparedImage`, `Thumbnails` | Decode images, and keep the next one and the thumbnails on disk |
 | `Frames` | Format of the pixels sent to the resident |
 | `ChangeQueue` | Lock between processes |
+| `ChangeCommand` | Runs `onChange`, and starts programs that outlive the command |
 | `Gallery` | Search and selection of the picker |
 | `LoginItem` | launchd agent |
 | `TentureError` | Every error, with its message |
@@ -75,7 +76,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | Path | Content |
 |---|---|
 | `~/.config/tenture/config.json` | Settings |
-| `~/Library/Application Support/Tenture` | Histories, locks, and a copy of the last valid settings |
+| `~/Library/Application Support/Tenture` | Histories, locks, a copy of the last valid settings, and the output of `onChange` |
 | `~/Library/Caches/Tenture` | Thumbnails, and the next image of each group (usually 20 to 80 MB each). Safe to delete |
 | `~/Library/LaunchAgents/local.tenture.login.plist` | Agent of `tenture login on` |
 
@@ -111,7 +112,7 @@ The end-to-end tests animate the real desktop. They need a release build and a s
 ```sh
 tenture stop
 swift build -c release
-sh Tests/ResidentTests.sh       # about 20 seconds, does not touch the macOS wallpaper
+sh Tests/ResidentTests.sh       # about 40 seconds, does not touch the macOS wallpaper
 sh Tests/NativeTests.sh         # changes the macOS wallpaper, then puts it back
 tenture start
 ```

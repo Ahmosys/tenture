@@ -96,6 +96,33 @@ By default, the slideshow gives the same image to all screens. List a screen in 
 
 Two different images use more memory than a shared one, and each listed screen keeps its next image on disk.
 
+## A command after each change
+
+`onChange` is a command that Tenture runs once the new wallpaper is in place, whether you or the slideshow changed it:
+
+```jsonc
+"onChange": "~/.config/tenture/on-change.sh"
+```
+
+It runs with `/bin/sh`, once for each new image, and finds these variables:
+
+| Variable | Content |
+|---|---|
+| `TENTURE_WALLPAPER` | Path of the image |
+| `TENTURE_DISPLAYS` | Names of the screens that changed to this image, one per line |
+
+For example, this script keeps a link to the last wallpaper, for other programs to open. Make yours executable with `chmod +x`:
+
+```sh
+#!/bin/sh
+ln -sf "$TENTURE_WALLPAPER" ~/.config/tenture/current-wallpaper
+```
+
+- **Use full paths**, such as `/opt/homebrew/bin/wal`: the slideshow and most hotkey apps do not have the `PATH` of your terminal.
+- **Nothing waits for it.** After quick changes, two commands can run at the same time.
+- **Do not change the wallpaper from it**: that change would run the command again, without end.
+- **If it does not work**, read what it printed after the last change in `~/Library/Application Support/Tenture/on-change.log`.
+
 ## Start at login
 
 `tenture login on` saves `launchAtLogin` and adds an agent for launchd, the process manager of macOS. The resident then starts at each login. Nothing starts in native mode.

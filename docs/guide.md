@@ -72,7 +72,7 @@ When a search finds nothing in the chosen folder but would in another one, Retur
 
 With `"escClearsSearch": false`, Esc always closes, even with a search.
 
-With `"pickerStyle": "glass"`, the search, the folder button and its menu are made of Liquid Glass, and the images scroll below them. It needs macOS 26: earlier versions keep the standard look.
+With `"pickerStyle": "glass"`, the search, the buttons and their menus are made of Liquid Glass, and the images fade below the top and bottom bars. It needs macOS 26: earlier versions keep the standard look.
 
 ## Placement
 

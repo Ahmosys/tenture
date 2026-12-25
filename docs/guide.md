@@ -49,6 +49,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 | Letters | Search in names and folders. Several words must all match. The usual shortcuts work, such as ⌘A, ⌘C and ⌘V |
 | ⌘P | Choose a folder to show, with its subfolders. The search then stays in this folder |
 | Arrows, or the pointer | Move the selection |
+| Arrows with ⌥ or ⇧, or ⌘← and ⌘→ | Move the cursor in the search, or select its text |
 | Page Up, Page Down | Move by a screen |
 | ⌘↑, ⌘↓ | Go to the first or the last image |
 | ⌘R | Select another image at random, among those shown |

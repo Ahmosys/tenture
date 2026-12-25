@@ -584,6 +584,8 @@ private struct ActionMenuView: View {
         VStack(spacing: 0) {
             ForEach(menu.actions) { action in
                 HStack {
+                    // One width for all, so that the titles line up.
+                    Image(systemName: action.symbol).frame(width: 20)
                     Text(action.title)
                     Spacer()
                     Text(action.keys).foregroundStyle(model.secondaryColor)

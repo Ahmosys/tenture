@@ -16,6 +16,10 @@ private final class PickerModel {
     let current: Wallpaper.ID?
     /// Folder menu, or `nil` while it is closed.
     var menu: FolderMenu?
+    /// Action menu, or `nil` while it is closed.
+    var actions: ActionMenu?
+    /// Whether the pointer is over the button of the action menu.
+    var isOverActions = false
     /// Whether the pointer is over the folder button.
     var isOverFolders = false
     /// Whether the controls are made of Liquid Glass.
@@ -40,6 +44,8 @@ private final class PickerModel {
     ///
     /// Images and folders can come under a still pointer, as their list scrolls or changes. They must not take the selection.
     @ObservationIgnored private var stillPointer: CGPoint? = NSEvent.mouseLocation
+    /// Image under the pointer, even when another one is selected.
+    @ObservationIgnored private var hovered: Wallpaper?
     /// Whether the selection follows the pointer rather than the keyboard.
     var isPointing: Bool { stillPointer == nil }
     /// Scroll view of the grid, whose scroll bar shows when the pointer moves.
@@ -72,7 +78,27 @@ private final class PickerModel {
 
     /// Open the folder menu, or close it without a choice.
     func toggleMenu() {
+        actions = nil
         menu = menu == nil && hasFolders ? FolderMenu(gallery.folders, selected: gallery.folder) : nil
+    }
+
+    /// Open the action menu, or close it without a choice.
+    func toggleActions() {
+        stillPointer = NSEvent.mouseLocation
+        menu = nil
+        actions = actions == nil ? ActionMenu(hasSelection: gallery.selection != nil) : nil
+    }
+
+    /// Close the action menu and do one of its actions.
+    func perform(_ action: PickerAction) {
+        actions = nil
+        switch action {
+        case .apply: if let selection = gallery.selection { finish(selection.file) }
+        case .showInFinder: if let selection = gallery.selection { showInFinder(selection) }
+        case .random: selectRandom()
+        case .settings: openSettings()
+        case .close: finish(nil)
+        }
     }
 
     /// Show the images of a folder and close the menu.
@@ -133,15 +159,38 @@ private final class PickerModel {
 
     /// Select the image under the pointer.
     func hover(_ wallpaper: Wallpaper) {
-        // The grid still sees the pointer through the folder menu.
-        guard menu == nil, pointerHasMoved(), wallpaper != gallery.selection else { return }
+        hovered = wallpaper
+        // The grid still sees the pointer through the menus.
+        guard menu == nil, actions == nil, pointerHasMoved(), wallpaper != gallery.selection else { return }
         gallery.select(wallpaper)
+    }
+
+    /// Forget an image that the pointer has left.
+    func leave(_ wallpaper: Wallpaper) {
+        if hovered == wallpaper { hovered = nil }
+    }
+
+    /// Open the action menu for the image under the pointer. Returns `false` when the click is not for it.
+    ///
+    /// The menus of SwiftUI open in this panel but do nothing: macOS ignores their actions while a window is modal.
+    func handleClick(_ event: NSEvent) -> Bool {
+        let isSecondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
+        guard isSecondary, menu == nil, actions == nil, let hovered else { return false }
+        gallery.select(hovered)
+        toggleActions()
+        return true
     }
 
     /// Select the folder under the pointer.
     func hover(_ choice: FolderChoice) {
         guard pointerHasMoved(), choice != menu?.selection else { return }
         menu?.select(choice)
+    }
+
+    /// Select the action under the pointer.
+    func hover(_ action: PickerAction) {
+        guard pointerHasMoved(), action != actions?.selection else { return }
+        actions?.select(action)
     }
 
     /// Tell whether the pointer has the selection, and give it if it just moved.
@@ -160,12 +209,15 @@ private final class PickerModel {
         // With a modifier, the other arrows move the cursor in the text or select it.
         let arrows: [NSEvent.SpecialKey] = [.leftArrow, .rightArrow, .upArrow, .downArrow]
         if !modifiers.isEmpty, let key = event.specialKey, arrows.contains(key) { return false }
+        if actions != nil { return handleInActions(event) }
         return menu == nil ? handleInGrid(event) : handleInMenu(event)
     }
 
     /// Handle a key pressed with Command. Returns `false` for those that have no special meaning.
     private func handleCommand(_ event: NSEvent) -> Bool {
         switch event.specialKey {
+        case .upArrow where actions != nil: actions?.move(by: -PickerAction.allCases.count)
+        case .downArrow where actions != nil: actions?.move(by: PickerAction.allCases.count)
         case .upArrow: if menu == nil { gallery.move(.first) } else { menu?.move(by: -gallery.folders.count) }
         case .downArrow: if menu == nil { gallery.move(.last) } else { menu?.move(by: gallery.folders.count) }
         case .carriageReturn, .enter:
@@ -175,11 +227,23 @@ private final class PickerModel {
             // Ask for the key with Command: some layouts only have Latin letters there.
             switch event.characters(byApplyingModifiers: .command)?.lowercased() {
             case "p": toggleMenu()
-            case "r": if menu == nil { selectRandom() }
+            case "k": toggleActions()
+            case "r": if menu == nil { perform(.random) }
             case "w": finish(nil)
             case ",": openSettings()
             default: return false
             }
+        }
+        return true
+    }
+
+    /// Handle a key while the action menu is open. The search must not change behind it, so no key is left to it.
+    private func handleInActions(_ event: NSEvent) -> Bool {
+        switch event.specialKey {
+        case .upArrow: actions?.move(by: -1)
+        case .downArrow: actions?.move(by: 1)
+        case .carriageReturn, .enter: if let action = actions?.selection { perform(action) }
+        default: if event.charactersIgnoringModifiers == "\u{1b}" { actions = nil }
         }
         return true
     }
@@ -288,6 +352,15 @@ extension View {
         }
     }
 
+    /// Draw a row of a menu.
+    fileprivate func menuRow(isSelected: Bool) -> some View {
+        padding(.horizontal, 8)
+            .frame(height: Layout.menuRow)
+            .background(isSelected ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
+            .contentShape(.rect)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
     /// Put the header above the grid. With glass, the images scroll below it.
     ///
     /// They fade there to keep the search readable. The scroll edge effect of the system does nothing in this panel.
@@ -331,6 +404,16 @@ private struct ScrollViewFinder: NSViewRepresentable {
     }
 
     func updateNSView(_ view: Finder, context: Context) {}
+}
+
+/// Background of a button without glass, stronger under the pointer or while its menu is open.
+private struct ButtonBackground: View {
+    let isActive: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8).fill(.quaternary)
+            .overlay { RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(isActive ? 0.08 : 0)) }
+    }
 }
 
 /// One image of the grid, with its name.
@@ -467,13 +550,44 @@ private struct FolderMenuView: View {
             if choice.folder == model.gallery.folder { Image(systemName: "checkmark").font(.caption) }
             Text("\(choice.count)").monospacedDigit().foregroundStyle(model.secondaryColor)
         }
-        .padding(.horizontal, 8)
-        .frame(height: Layout.menuRow)
-        .background(choice == menu.selection ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear),
-                    in: .rect(cornerRadius: 7))
-        .contentShape(.rect)
+        .menuRow(isSelected: choice == menu.selection)
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(choice == menu.selection ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// List of actions above the button that opens it.
+private struct ActionMenuView: View {
+    let model: PickerModel
+    let menu: ActionMenu
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(menu.actions) { action in
+                HStack {
+                    Text(action.title)
+                    Spacer()
+                    Text(action.keys).foregroundStyle(model.secondaryColor)
+                }
+                .menuRow(isSelected: action == menu.selection)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(action.title)
+                .onContinuousHover { if case .active = $0 { model.hover(action) } }
+                .onTapGesture { model.perform(action) }
+                // VoiceOver cannot press a tap gesture.
+                .accessibilityAction { model.perform(action) }
+            }
+        }
+        .padding(Layout.menuPadding)
+        .font(.body)
+        .frame(width: Layout.menuWidth)
+        .onAppear { announce(menu.selection.title) }
+        .onChange(of: menu.selection) { _, selection in
+            if !model.isPointing { announce(selection.title) }
+        }
+        .menuSurface(model.isGlass)
+        // VoiceOver must not reach the images below the menu.
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
     }
 }
 
@@ -504,6 +618,16 @@ private struct PickerView: View {
                         .padding(.top, model.isGlass ? Layout.header : Layout.header - 6)
                         .padding(.trailing, Layout.margin)
                         .onAppear { focus = .folders }
+                }
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if let menu = model.actions {
+                ZStack(alignment: .bottomTrailing) {
+                    Color.clear.contentShape(.rect).onTapGesture { model.actions = nil }
+                    ActionMenuView(model: model, menu: menu)
+                        .padding(.bottom, Layout.footer + 6)
+                        .padding(.trailing, Layout.margin)
                 }
             }
         }
@@ -556,10 +680,7 @@ private struct PickerView: View {
             .padding(.vertical, 6)
             .background {
                 // Glass has its own background and its own effect under the pointer.
-                if !model.isGlass {
-                    RoundedRectangle(cornerRadius: 8).fill(.quaternary)
-                        .overlay { RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(isActive ? 0.08 : 0)) }
-                }
+                if !model.isGlass { ButtonBackground(isActive: isActive) }
             }
             .glassControl(model.isGlass)
             .contentShape(.rect)
@@ -583,14 +704,12 @@ private struct PickerView: View {
                              isUnreadable: model.unreadable.contains(wallpaper.id))
                             .task { await model.load(wallpaper) }
                             // Unlike `onHover`, it also tells when the pointer moves again inside an image.
-                            .onContinuousHover { if case .active = $0 { model.hover(wallpaper) } }
+                            .onContinuousHover { phase in
+                                if case .active = phase { model.hover(wallpaper) } else { model.leave(wallpaper) }
+                            }
                             .onTapGesture { model.finish(wallpaper.file) }
                             // VoiceOver cannot press a tap gesture.
                             .accessibilityAction { model.finish(wallpaper.file) }
-                            .contextMenu {
-                                Button("Apply") { model.finish(wallpaper.file) }
-                                Button("Show in Finder") { model.showInFinder(wallpaper) }
-                            }
                     }
                 }
                 .padding(.horizontal, Layout.margin)
@@ -599,7 +718,7 @@ private struct PickerView: View {
             }
             // The bar of the system takes space with some mice, and would push the grid off center.
             .scrollIndicators(.never)
-            .onContinuousHover { if case .active = $0, model.menu == nil { model.showScroller() } }
+            .onContinuousHover { if case .active = $0, model.menu == nil, model.actions == nil { model.showScroller() } }
             .overlay {
                 if model.gallery.visible.isEmpty { emptyState }
             }
@@ -647,7 +766,7 @@ private struct PickerView: View {
                     .truncationMode(.middle)
             }
             Spacer()
-            actions
+            hints
         }
         .font(.callout)
         .foregroundStyle(model.secondaryColor)
@@ -655,43 +774,31 @@ private struct PickerView: View {
         .frame(height: Layout.footer - 1)
     }
 
-    /// Number of images, then what the keyboard can do, also for the pointer.
-    private var actions: some View {
-        HStack(spacing: 10) {
-            Text("\(model.gallery.visible.count) of \(model.gallery.total)").monospacedDigit()
-            if let selection = model.gallery.selection {
-                Text("·")
-                action("Apply", key: "↩") { model.finish(selection.file) }
-            }
-            Text("·")
-            action(model.escClears ? "Clear" : "Close", key: "esc") { model.clearOrClose() }
-            Text("·")
-            // The shortcuts are only written here: `handle` gets the keys first.
-            Menu {
-                Button("Random Image") { model.selectRandom() }.keyboardShortcut("r")
-                if let selection = model.gallery.selection {
-                    Button("Show in Finder") { model.showInFinder(selection) }.keyboardShortcut(.return)
-                }
-                Divider()
-                Button("Settings…") { model.openSettings() }.keyboardShortcut(",")
-            } label: {
-                Label("More", systemImage: "ellipsis")
-                    .labelStyle(.iconOnly)
-                    .frame(width: 24, height: 24)
-                    .contentShape(.rect)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
+    /// Number of images, the main keys, then the button that opens every action.
+    private var hints: some View {
+        HStack(spacing: 14) {
+            Text("\(model.gallery.visible.count) of \(model.gallery.total)   \(model.gallery.selection == nil ? "" : "·   ↩ Apply   ")·   esc \(model.escClears ? "Clear" : "Close")")
+                .monospacedDigit()
+            actionButton
         }
         .fixedSize()
     }
 
-    /// One action of the footer, with its key.
-    private func action(_ title: String, key: String, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) { Text("\(key) \(title)").frame(height: 24).contentShape(.rect) }
-            .buttonStyle(.plain)
-            .accessibilityLabel(title)
+    private var actionButton: some View {
+        let isActive = model.isOverActions || model.actions != nil
+        return Button { model.toggleActions() } label: {
+            HStack(spacing: 8) {
+                Text("Actions").foregroundStyle(.primary)
+                Text("⌘K").foregroundStyle(isActive ? .primary : model.secondaryColor)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background { ButtonBackground(isActive: isActive) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { model.isOverActions = $0 }
+        .accessibilityLabel("Actions")
     }
 }
 
@@ -781,6 +888,9 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
     NSApplication.shared.mainMenu = editingMenu()
 
     let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { model.handle($0) ? nil : $0 }
+    let clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
+        model.handleClick($0) ? nil : $0
+    }
     let focus = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel,
                                                        queue: .main) { _ in
         MainActor.assumeIsolated { model.finish(nil) }
@@ -791,7 +901,7 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
     // Stop observing first: closing the panel also takes the keyboard away from it.
     NotificationCenter.default.removeObserver(focus)
     undo.forEach(NotificationCenter.default.removeObserver)
-    if let keys { NSEvent.removeMonitor(keys) }
+    for monitor in [keys, clicks] { if let monitor { NSEvent.removeMonitor(monitor) } }
     panel.orderOut(nil)
     return choice
 }

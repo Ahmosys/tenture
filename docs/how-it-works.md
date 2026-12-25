@@ -57,7 +57,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `Frames` | Format of the pixels sent to the resident |
 | `ChangeQueue` | Lock between processes |
 | `ChangeCommand` | Runs `onChange`, and starts programs that outlive the command |
-| `Gallery`, `FolderMenu` | Search, folders and selection of the picker |
+| `Gallery`, `FolderMenu`, `ActionMenu` | Search, folders, actions and selection of the picker |
 | `PickerSize` | Size of the picker on a screen |
 | `LoginItem` | launchd agent |
 | `TentureError` | Every error, with its message |

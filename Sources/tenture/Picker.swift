@@ -97,6 +97,28 @@ private final class PickerModel {
         if menu == nil { gallery.query = text } else { menu?.query = text }
     }
 
+    /// Show a wallpaper in the Finder and close the picker.
+    func showInFinder(_ wallpaper: Wallpaper) {
+        NSWorkspace.shared.activateFileViewerSelecting([wallpaper.file])
+        finish(nil)
+    }
+
+    /// Select another image at random, and scroll to it.
+    func selectRandom() {
+        stillPointer = NSEvent.mouseLocation
+        gallery.selectRandom()
+    }
+
+    /// Open the settings in an editor and close the picker.
+    func openSettings() {
+        if NSWorkspace.shared.openSettings() { finish(nil) } else { NSSound.beep() }
+    }
+
+    /// Do what Esc does in the grid.
+    func clearOrClose() {
+        if escClears { clearSearch() } else { finish(nil) }
+    }
+
     /// Show all the images of the folder again.
     func clearSearch() {
         stillPointer = NSEvent.mouseLocation
@@ -148,15 +170,14 @@ private final class PickerModel {
         case .downArrow: if menu == nil { gallery.move(.last) } else { menu?.move(by: gallery.folders.count) }
         case .carriageReturn, .enter:
             guard menu == nil, let selection = gallery.selection else { return false }
-            NSWorkspace.shared.activateFileViewerSelecting([selection.file])
-            finish(nil)
+            showInFinder(selection)
         default:
             // Ask for the key with Command: some layouts only have Latin letters there.
             switch event.characters(byApplyingModifiers: .command)?.lowercased() {
             case "p": toggleMenu()
-            case "r": if menu == nil { gallery.selectRandom() }
+            case "r": if menu == nil { selectRandom() }
             case "w": finish(nil)
-            case ",": if NSWorkspace.shared.openSettings() { finish(nil) } else { NSSound.beep() }
+            case ",": openSettings()
             default: return false
             }
         }
@@ -194,7 +215,7 @@ private final class PickerModel {
             }
         default:
             guard event.charactersIgnoringModifiers == "\u{1b}" else { return false }
-            if escClears { clearSearch() } else { finish(nil) }
+            clearOrClose()
         }
         return true
     }
@@ -566,6 +587,10 @@ private struct PickerView: View {
                             .onTapGesture { model.finish(wallpaper.file) }
                             // VoiceOver cannot press a tap gesture.
                             .accessibilityAction { model.finish(wallpaper.file) }
+                            .contextMenu {
+                                Button("Apply") { model.finish(wallpaper.file) }
+                                Button("Show in Finder") { model.showInFinder(wallpaper) }
+                            }
                     }
                 }
                 .padding(.horizontal, Layout.margin)
@@ -622,13 +647,51 @@ private struct PickerView: View {
                     .truncationMode(.middle)
             }
             Spacer()
-            Text("\(model.gallery.visible.count) of \(model.gallery.total)   \(model.gallery.selection == nil ? "" : "·   ↩ Apply   ")·   esc \(model.escClears ? "Clear" : "Close")")
-                .monospacedDigit()
+            actions
         }
         .font(.callout)
         .foregroundStyle(model.secondaryColor)
         .padding(.horizontal, Layout.margin)
-        .padding(.vertical, 12)
+        .frame(height: Layout.footer - 1)
+    }
+
+    /// Number of images, then what the keyboard can do, also for the pointer.
+    private var actions: some View {
+        HStack(spacing: 10) {
+            Text("\(model.gallery.visible.count) of \(model.gallery.total)").monospacedDigit()
+            if let selection = model.gallery.selection {
+                Text("·")
+                action("Apply", key: "↩") { model.finish(selection.file) }
+            }
+            Text("·")
+            action(model.escClears ? "Clear" : "Close", key: "esc") { model.clearOrClose() }
+            Text("·")
+            // The shortcuts are only written here: `handle` gets the keys first.
+            Menu {
+                Button("Random Image") { model.selectRandom() }.keyboardShortcut("r")
+                if let selection = model.gallery.selection {
+                    Button("Show in Finder") { model.showInFinder(selection) }.keyboardShortcut(.return)
+                }
+                Divider()
+                Button("Settings…") { model.openSettings() }.keyboardShortcut(",")
+            } label: {
+                Label("More", systemImage: "ellipsis")
+                    .labelStyle(.iconOnly)
+                    .frame(width: 24, height: 24)
+                    .contentShape(.rect)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+        }
+        .fixedSize()
+    }
+
+    /// One action of the footer, with its key.
+    private func action(_ title: String, key: String, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) { Text("\(key) \(title)").frame(height: 24).contentShape(.rect) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
     }
 }
 

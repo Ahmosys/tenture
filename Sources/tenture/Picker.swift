@@ -408,6 +408,24 @@ extension View {
     }
 }
 
+/// Makes a menu grow from its button and fade in, then go away faster.
+///
+/// With Reduce Motion, it only fades.
+private struct MenuTransition: SwiftUI.Transition {
+    /// Corner of the menu next to its button.
+    let anchor: UnitPoint
+    let reduceMotion: Bool
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .scaleEffect(phase.isIdentity || reduceMotion ? 1 : 0.94, anchor: anchor)
+            .opacity(phase.isIdentity ? 1 : 0)
+            // A menu that is closing must not take a second click.
+            .allowsHitTesting(phase.isIdentity)
+            .animation(.easeOut(duration: phase == .didDisappear ? 0.1 : 0.15), value: phase)
+    }
+}
+
 /// Finds the scroll view it is in, since SwiftUI cannot show a scroll bar on demand.
 private struct ScrollViewFinder: NSViewRepresentable {
     let model: PickerModel
@@ -627,33 +645,42 @@ private struct PickerView: View {
         grid.bars(model.isGlass, header: header, footer: footer)
             .frame(width: model.size.panel.width, height: model.size.panel.height)
         .background(.regularMaterial)
-        .overlay(alignment: .topTrailing) {
-            if let menu = model.menu {
-                // A click outside the menu only closes the menu.
-                ZStack(alignment: .topTrailing) {
-                    Color.clear.contentShape(.rect).onTapGesture { model.menu = nil }
-                    FolderMenuView(model: model, menu: menu)
-                        .focused($focus, equals: .folders)
-                        .padding(.top, model.isGlass ? Layout.header : Layout.header - 6)
-                        .padding(.trailing, Layout.margin)
-                        .onAppear { focus = .folders }
-                }
+        .overlay {
+            // A click outside the menus only closes them.
+            if model.menu != nil || model.actions != nil {
+                Color.clear.contentShape(.rect)
+                    .onTapGesture { (model.menu, model.actions) = (nil, nil) }
+                    .transition(.identity)
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            if let menu = model.actions {
-                ZStack(alignment: .bottomTrailing) {
-                    Color.clear.contentShape(.rect).onTapGesture { model.actions = nil }
-                    ActionMenuView(model: model, menu: menu)
-                        .padding(.bottom, model.isGlass ? Layout.glassFooter : Layout.footer + 6)
-                        .padding(.trailing, Layout.margin)
+        .overlay(alignment: .topTrailing) {
+            // The stack stays when the menu closes: the menu moves inside it, from its own corner.
+            ZStack {
+                if let menu = model.menu {
+                    FolderMenuView(model: model, menu: menu)
+                        .focused($focus, equals: .folders)
+                        .onAppear { focus = .folders }
+                        .transition(MenuTransition(anchor: .topTrailing, reduceMotion: reduceMotion))
                 }
             }
+            .padding(.top, model.isGlass ? Layout.header : Layout.header - 6)
+            .padding(.trailing, Layout.margin)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            ZStack {
+                if let menu = model.actions {
+                    ActionMenuView(model: model, menu: menu)
+                        .transition(MenuTransition(anchor: .bottomTrailing, reduceMotion: reduceMotion))
+                }
+            }
+            .padding(.bottom, model.isGlass ? Layout.glassFooter : Layout.footer + 6)
+            .padding(.trailing, Layout.margin)
         }
         .clipShape(.rect(cornerRadius: 20))
         .onAppear { focus = .search }
         .onChange(of: model.menu == nil) { _, isClosed in
-            if isClosed { focus = .search }
+            // A menu that opens again before it is gone does not appear a second time.
+            focus = isClosed ? .search : .folders
         }
     }
 

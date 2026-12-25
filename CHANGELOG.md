@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0](https://github.com/Ahmosys/tenture/compare/v0.8.0...v0.9.0) (2026-12-25)
+
+
+### Features
+
+* animate the menus of the picker ([c40b62d](https://github.com/Ahmosys/tenture/commit/c40b62d0e6bd50a622807ffd1167a377870d7739))
+* fade in the picker as it opens ([4c9eaa0](https://github.com/Ahmosys/tenture/commit/4c9eaa0943231d3bedb1ba38e5ba07ca901c0bdf))
+* fade in the thumbnails that load late in the picker ([8c6a8f1](https://github.com/Ahmosys/tenture/commit/8c6a8f11e64fd9be727110dc2a5d91b62e40d463))
+
 ## [0.8.0](https://github.com/Ahmosys/tenture/compare/v0.7.0...v0.8.0) (2026-12-25)
 
 

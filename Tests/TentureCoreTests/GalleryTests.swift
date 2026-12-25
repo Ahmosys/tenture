@@ -36,6 +36,23 @@ struct GalleryTests {
         #expect(gallery.selection?.name == "three")
     }
 
+    @Test func `shows a folder with its subfolders`() {
+        var gallery = gallery(["root.jpg", "nature/lake.jpg", "nature/alps/peak.jpg", "nature 2/lake.jpg"],
+                              selected: "nature/alps/peak.jpg")
+        gallery.folder = "nature"
+        #expect(gallery.visible.map(\.name) == ["lake", "peak"])
+        #expect(gallery.selection?.name == "peak")
+        gallery.query = "lake"
+        #expect(gallery.visible.map(\.folder) == ["nature"])
+        gallery.query = "alps"
+        #expect(gallery.visible.map(\.name) == ["peak"])
+        gallery.query = "nature"
+        #expect(gallery.visible.isEmpty)
+        gallery.query = "lake"
+        gallery.folder = nil
+        #expect(gallery.visible.map(\.folder) == ["nature", "nature 2"])
+    }
+
     /// Six images in rows of four: 0 1 2 3 / 4 5
     @Test(arguments: [
         (0, .left, 0), (0, .up, 0), (3, .right, 4), (5, .right, 5), (1, .down, 5), (3, .down, 5), (4, .down, 4), (5, .up, 1),

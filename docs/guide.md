@@ -40,16 +40,19 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 ## Picker
 
-![The picker, a grid of wallpaper thumbnails filtered by a search](picker.png)
+![The picker, a grid of wallpaper thumbnails filtered by a folder and a search](picker.png)
 
 `tenture pick` opens on the screen of the pointer, with the current wallpaper selected.
 
 | Key | Effect |
 |---|---|
 | Letters | Search in names and folders. Several words must all match |
+| ⌘P | Choose a folder to show, with its subfolders. The search then stays in this folder |
 | Arrows | Move the selection |
 | Return, or a click | Apply |
 | Esc, or a click elsewhere | Close |
+
+In the folder menu, type to search, use the arrows and Return to choose, and Esc to go back to the grid.
 
 ## Placement
 

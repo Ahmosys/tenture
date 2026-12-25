@@ -21,9 +21,18 @@ package struct Wallpaper: Identifiable, Equatable, Sendable {
         folder = parent.starts(with: base) ? parent.dropFirst(base.count).joined(separator: "/") : ""
     }
 
+    /// Whether the image is in a folder or one of its subfolders. `nil` stands for the whole library.
+    func isInside(_ parent: String?) -> Bool {
+        guard let parent else { return true }
+        return folder == parent || folder.hasPrefix(parent + "/")
+    }
+
     /// Whether every word appears in the name or the folder, ignoring case and accents.
-    func matches(_ words: [Substring]) -> Bool {
-        words.allSatisfy { name.localizedStandardContains($0) || folder.localizedStandardContains($0) }
+    ///
+    /// The path of `parent`, the folder being shown, does not count: all its images would match.
+    func matches(_ words: [Substring], in parent: String?) -> Bool {
+        let subfolder = folder.dropFirst(parent?.count ?? 0)
+        return words.allSatisfy { name.localizedStandardContains($0) || subfolder.localizedStandardContains($0) }
     }
 }
 
@@ -34,7 +43,7 @@ package struct Gallery {
 
     /// Number of images per row.
     package let columns: Int
-    /// Images that match the search.
+    /// Images of the folder that match the search.
     package private(set) var visible: [Wallpaper]
     /// Selected image, always visible. `nil` when nothing matches.
     package private(set) var selection: Wallpaper?
@@ -42,6 +51,10 @@ package struct Gallery {
     package var total: Int { all.count }
     /// Search text. Its words can match the name or the folder.
     package var query = "" { didSet { filter() } }
+    /// Only show this folder and its subfolders. `nil` shows the whole library.
+    package var folder: String? { didSet { filter() } }
+    /// What the folder menu offers.
+    package let folders: [FolderChoice]
     /// Whole library.
     private let all: [Wallpaper]
 
@@ -55,6 +68,7 @@ package struct Gallery {
         precondition(columns > 0)
         all = wallpapers
         visible = wallpapers
+        folders = FolderChoice.all(for: wallpapers)
         self.columns = columns
         selection = wallpapers.first { $0.id == selected } ?? wallpapers.first
     }
@@ -73,10 +87,10 @@ package struct Gallery {
         selection = visible[target]
     }
 
-    /// Apply the search, keeping the selection while it still matches.
+    /// Apply the folder and the search, keeping the selection while it still matches.
     private mutating func filter() {
         let words = query.split(whereSeparator: \.isWhitespace)
-        visible = all.filter { $0.matches(words) }
+        visible = all.filter { $0.isInside(folder) && $0.matches(words, in: folder) }
         if !visible.contains(where: { $0 == selection }) { selection = visible.first }
     }
 }

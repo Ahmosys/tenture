@@ -10,6 +10,10 @@ import TentureCore
 private final class PickerModel {
     /// Images, search and selection.
     var gallery: Gallery
+    /// Folder menu, or `nil` while it is closed.
+    var menu: FolderMenu?
+    /// Whether there are folders to choose from.
+    var hasFolders: Bool { gallery.folders.count > 1 }
     /// Thumbnails loaded so far, by wallpaper.
     private(set) var images = [Wallpaper.ID: CGImage]()
     /// Source of the images shown in the grid.
@@ -29,8 +33,42 @@ private final class PickerModel {
         images[wallpaper.id] = await thumbnails.image(for: wallpaper.file)
     }
 
-    /// Handle a key of the grid. Returns `false` for the keys that belong to the search field.
+    /// Open the folder menu, or close it without a choice.
+    func toggleMenu() {
+        menu = menu == nil && hasFolders ? FolderMenu(gallery.folders, selected: gallery.folder) : nil
+    }
+
+    /// Show the images of a folder and close the menu.
+    func choose(_ choice: FolderChoice) {
+        gallery.folder = choice.folder
+        menu = nil
+    }
+
+    /// Handle a key. Returns `false` for the keys that belong to the search field.
     func handle(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        // Ask for the key with Command: some layouts only have Latin letters there.
+        if modifiers == .command, event.characters(byApplyingModifiers: .command)?.lowercased() == "p" {
+            toggleMenu()
+            return true
+        }
+        return menu == nil ? handleInGrid(event) : handleInMenu(event)
+    }
+
+    private func handleInMenu(_ event: NSEvent) -> Bool {
+        switch event.specialKey {
+        case .upArrow: menu?.move(by: -1)
+        case .downArrow: menu?.move(by: 1)
+        case .carriageReturn, .enter:
+            if let selection = menu?.selection { choose(selection) }
+        default:
+            guard event.charactersIgnoringModifiers == "\u{1b}" else { return false }
+            menu = nil
+        }
+        return true
+    }
+
+    private func handleInGrid(_ event: NSEvent) -> Bool {
         switch event.specialKey {
         case .leftArrow: gallery.move(.left)
         case .rightArrow: gallery.move(.right)
@@ -53,6 +91,12 @@ private enum Layout {
     static let spacing: CGFloat = 16
     static let margin: CGFloat = 24
     static let panel = CGSize(width: 1040, height: 700)
+    static let header: CGFloat = 60
+    static let menuWidth: CGFloat = 280
+    static let menuRow: CGFloat = 32
+    static let menuPadding: CGFloat = 6
+    /// Most rows of the folder menu shown at once. The half row tells that the list goes on.
+    static let menuRows = 10.5
 }
 
 /// One image of the grid, with its name.
@@ -93,10 +137,77 @@ private struct Cell: View {
     }
 }
 
+/// List of folders below the button that opens it.
+private struct FolderMenuView: View {
+    let model: PickerModel
+    let menu: FolderMenu
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TextField("Search folders", text: Binding { menu.query } set: { model.menu?.query = $0 })
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+            Divider()
+            if menu.visible.isEmpty {
+                Text("No folder found").foregroundStyle(.secondary).padding(12)
+            } else {
+                list
+            }
+        }
+        .font(.body)
+        .frame(width: Layout.menuWidth)
+        .background(.thickMaterial)
+        .clipShape(.rect(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.separator) }
+        .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+    }
+
+    private var list: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(menu.visible) { choice in
+                        row(choice).onTapGesture { model.choose(choice) }
+                    }
+                }
+                .padding(Layout.menuPadding)
+            }
+            .frame(height: min(CGFloat(menu.visible.count) * Layout.menuRow + 2 * Layout.menuPadding,
+                               Layout.menuRows * Layout.menuRow + Layout.menuPadding))
+            .onAppear {
+                if let id = menu.selection?.id { proxy.scrollTo(id, anchor: .center) }
+            }
+            .onChange(of: menu.selection) { _, selection in
+                if let id = selection?.id { proxy.scrollTo(id) }
+            }
+        }
+    }
+
+    private func row(_ choice: FolderChoice) -> some View {
+        HStack {
+            Text(choice.folder ?? "All folders").lineLimit(1).truncationMode(.middle)
+            Spacer()
+            if choice.folder == model.gallery.folder { Image(systemName: "checkmark").font(.caption) }
+            Text("\(choice.count)").monospacedDigit().foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: Layout.menuRow)
+        .background(choice == menu.selection ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear),
+                    in: .rect(cornerRadius: 7))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(choice == menu.selection ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
 /// Content of the panel: search field, grid and details of the selection.
 private struct PickerView: View {
     @Bindable var model: PickerModel
-    @FocusState private var isSearching: Bool
+    @FocusState private var focus: Field?
+
+    /// The two text fields, of which one has the keyboard.
+    private enum Field { case search, folders }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -104,11 +215,12 @@ private struct PickerView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search by name or folder", text: $model.gallery.query)
                     .textFieldStyle(.plain)
-                    .focused($isSearching)
+                    .focused($focus, equals: .search)
+                if model.hasFolders { folderButton }
             }
             .font(.title2)
             .padding(.horizontal, Layout.margin)
-            .padding(.vertical, 18)
+            .frame(height: Layout.header)
             Divider()
             grid
             Divider()
@@ -116,8 +228,44 @@ private struct PickerView: View {
         }
         .frame(width: Layout.panel.width, height: Layout.panel.height)
         .background(.regularMaterial)
+        .overlay(alignment: .topTrailing) {
+            if let menu = model.menu {
+                // A click outside the menu only closes the menu.
+                ZStack(alignment: .topTrailing) {
+                    Color.clear.contentShape(.rect).onTapGesture { model.menu = nil }
+                    FolderMenuView(model: model, menu: menu)
+                        .focused($focus, equals: .folders)
+                        .padding(.top, Layout.header - 6)
+                        .padding(.trailing, Layout.margin)
+                        .onAppear { focus = .folders }
+                }
+            }
+        }
         .clipShape(.rect(cornerRadius: 20))
-        .onAppear { isSearching = true }
+        .onAppear { focus = .search }
+        .onChange(of: model.menu == nil) { _, isClosed in
+            if isClosed { focus = .search }
+        }
+    }
+
+    private var folderButton: some View {
+        Button { model.toggleMenu() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "folder")
+                Text(model.gallery.folder ?? "All folders").lineLimit(1).truncationMode(.middle)
+                Text("⌘P").foregroundStyle(.secondary)
+            }
+            .font(.callout)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.quaternary, in: .rect(cornerRadius: 8))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .frame(maxWidth: Layout.menuWidth, alignment: .trailing)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel("Folder: \(model.gallery.folder ?? "all")")
     }
 
     private var grid: some View {
@@ -148,12 +296,19 @@ private struct PickerView: View {
                 guard let id = selection?.id else { return }
                 withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
             }
+            // The selection can stay the same while the images around it change.
+            .onChange(of: model.gallery.folder) {
+                if let id = model.gallery.selection?.id { proxy.scrollTo(id, anchor: .center) }
+            }
         }
     }
 
     private var footer: some View {
         HStack {
-            if let selection = model.gallery.selection {
+            if let menu = model.menu {
+                // The menu shortens long paths, so show the whole one here.
+                Text(menu.selection?.folder ?? "").lineLimit(1).truncationMode(.middle)
+            } else if let selection = model.gallery.selection {
                 Text(selection.folder.isEmpty ? selection.name : "\(selection.folder) / \(selection.name)")
                     .lineLimit(1)
                     .truncationMode(.middle)

@@ -59,6 +59,8 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 | Esc | Clear the search, or close when it is empty. The cross in the search field clears it too |
 | ⌘W, or a click elsewhere | Close |
 
+The same actions are at the bottom of the picker, some of them behind the **…** button. A right click on an image offers to apply it or to show it in the Finder.
+
 In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to clear the search, then to go back to the grid.
 
 The scroll bar shows while the pointer moves over the images. An image that cannot be read has a warning sign.

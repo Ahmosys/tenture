@@ -48,6 +48,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 |---|---|
 | Letters | Search in names and folders. Several words must all match. The usual shortcuts work, such as ⌘A, ⌘C, ⌘V and ⌘Z |
 | ⌘P | Choose a folder to show, with its subfolders. The search then stays in this folder |
+| ⌘K | List the actions, with their shortcuts |
 | Arrows, or the pointer | Move the selection |
 | Arrows with ⌥ or ⇧, or ⌘← and ⌘→ | Move the cursor in the search, or select its text |
 | Page Up, Page Down | Move by a screen |
@@ -59,7 +60,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 | Esc | Clear the search, or close when it is empty. The cross in the search field clears it too |
 | ⌘W, or a click elsewhere | Close |
 
-The same actions are at the bottom of the picker, some of them behind the **…** button. A right click on an image offers to apply it or to show it in the Finder.
+The **Actions** button at the bottom also opens the list of ⌘K. In it, use the arrows and Return or the pointer to choose, and Esc to go back to the grid. A right click on an image opens it for that image.
 
 In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to clear the search, then to go back to the grid.
 

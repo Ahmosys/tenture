@@ -44,15 +44,15 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 `tenture pick` opens on the screen of the pointer, with the current wallpaper selected.
 
-| Key | Effect |
+| Input | Effect |
 |---|---|
-| Letters | Search in names and folders. Several words must all match |
+| Letters | Search in names and folders. Several words must all match. |
 | ⌘P | Choose a folder to show, with its subfolders. The search then stays in this folder |
-| Arrows | Move the selection |
+| Arrows, or the pointer | Move the selection |
 | Return, or a click | Apply |
 | Esc, or a click elsewhere | Close |
 
-In the folder menu, type to search, use the arrows and Return to choose, and Esc to go back to the grid.
+In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to go back to the grid.
 
 With `"pickerStyle": "glass"`, the search, the folder button and its menu are made of Liquid Glass, and the images scroll below them. It needs macOS 26: earlier versions keep the standard look.
 

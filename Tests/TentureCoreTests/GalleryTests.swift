@@ -53,6 +53,16 @@ struct GalleryTests {
         #expect(gallery.visible.map(\.folder) == ["nature", "nature 2"])
     }
 
+    @Test func `selects only an image that is shown`() {
+        var gallery = gallery(["a/one.jpg", "a/two.jpg", "b/three.jpg"])
+        let images = gallery.visible
+        gallery.select(images[1])
+        #expect(gallery.selection?.name == "two")
+        gallery.folder = "a"
+        gallery.select(images[2])
+        #expect(gallery.selection?.name == "two")
+    }
+
     /// Six images in rows of four: 0 1 2 3 / 4 5
     @Test(arguments: [
         (0, .left, 0), (0, .up, 0), (3, .right, 4), (5, .right, 5), (1, .down, 5), (3, .down, 5), (4, .down, 4), (5, .up, 1),

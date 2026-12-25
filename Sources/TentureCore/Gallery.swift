@@ -87,6 +87,11 @@ package struct Gallery {
         selection = visible[target]
     }
 
+    /// Select an image. One that is not shown is ignored.
+    package mutating func select(_ wallpaper: Wallpaper) {
+        if visible.contains(wallpaper) { selection = wallpaper }
+    }
+
     /// Apply the folder and the search, keeping the selection while it still matches.
     private mutating func filter() {
         let words = query.split(whereSeparator: \.isWhitespace)

@@ -46,7 +46,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 | Input | Effect |
 |---|---|
-| Letters | Search in names and folders. Several words must all match. The usual shortcuts work, such as ⌘A, ⌘C and ⌘V |
+| Letters | Search in names and folders. Several words must all match. The usual shortcuts work, such as ⌘A, ⌘C, ⌘V and ⌘Z |
 | ⌘P | Choose a folder to show, with its subfolders. The search then stays in this folder |
 | Arrows, or the pointer | Move the selection |
 | Arrows with ⌥ or ⇧, or ⌘← and ⌘→ | Move the cursor in the search, or select its text |
@@ -56,7 +56,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 | Return, or a click | Apply |
 | ⌘Return | Show the image in the Finder |
 | ⌘, | Open the settings in your editor for JSON files |
-| Esc | Clear the search, or close when it is empty |
+| Esc | Clear the search, or close when it is empty. The cross in the search field clears it too |
 | ⌘W, or a click elsewhere | Close |
 
 In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to clear the search, then to go back to the grid.

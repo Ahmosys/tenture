@@ -49,9 +49,14 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 | Letters | Search in names and folders. Several words must all match. The usual shortcuts work, such as ⌘A, ⌘C and ⌘V |
 | ⌘P | Choose a folder to show, with its subfolders. The search then stays in this folder |
 | Arrows, or the pointer | Move the selection |
+| Page Up, Page Down | Move by a screen |
+| ⌘↑, ⌘↓ | Go to the first or the last image |
+| ⌘R | Select another image at random, among those shown |
 | Return, or a click | Apply |
+| ⌘Return | Show the image in the Finder |
+| ⌘, | Open the settings in your editor for JSON files |
 | Esc | Clear the search, or close when it is empty |
-| A click elsewhere | Close |
+| ⌘W, or a click elsewhere | Close |
 
 In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to clear the search, then to go back to the grid.
 

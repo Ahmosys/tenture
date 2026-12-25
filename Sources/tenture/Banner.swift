@@ -80,6 +80,6 @@ final class Banner {
     /// Hide the message until the next mistake.
     @objc private func dismiss() { hide() }
 
-    /// Open the settings in the default editor.
-    @objc private func openSettings() { NSWorkspace.shared.open(Files.config) }
+    /// Open the settings to fix them.
+    @objc private func openSettings() { NSWorkspace.shared.openSettings() }
 }

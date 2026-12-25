@@ -38,8 +38,8 @@ package struct Wallpaper: Identifiable, Equatable, Sendable {
 
 /// State of the picker: a filtered grid with one selected image.
 package struct Gallery {
-    /// Direction of an arrow key.
-    package enum Direction: Sendable { case left, right, up, down }
+    /// Where a key moves the selection: next to it, or to an end of the grid.
+    package enum Direction: Sendable { case left, right, up, down, first, last }
 
     /// Number of images per row.
     package let columns: Int
@@ -74,17 +74,28 @@ package struct Gallery {
     }
 
     /// Move the selection. It stays in place at the edges of the grid.
-    package mutating func move(_ direction: Direction) {
+    ///
+    /// - Parameters:
+    ///   - direction: Where to go.
+    ///   - rows: Number of rows to cross with `up` and `down`, or fewer when the grid ends before.
+    package mutating func move(_ direction: Direction, rows: Int = 1) {
         guard let index = visible.firstIndex(where: { $0 == selection }) else { return }
         let last = visible.count - 1
         let target = switch direction {
         case .left: max(index - 1, 0)
         case .right: min(index + 1, last)
-        case .up: index >= columns ? index - columns : index
+        case .up: index - min(rows, index / columns) * columns
         // The last row can be shorter: go to its end rather than ignore the key.
-        case .down: index / columns < last / columns ? min(index + columns, last) : index
+        case .down: min(index + min(rows, last / columns - index / columns) * columns, last)
+        case .first: 0
+        case .last: last
         }
         selection = visible[target]
+    }
+
+    /// Select another image at random, among those that are shown.
+    package mutating func selectRandom() {
+        if let other = visible.filter({ $0 != selection }).randomElement() { selection = other }
     }
 
     /// Select an image. One that is not shown is ignored.

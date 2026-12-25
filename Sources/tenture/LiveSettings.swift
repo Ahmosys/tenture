@@ -2,6 +2,23 @@ import AppKit
 import CoreServices
 import os
 import TentureCore
+import UniformTypeIdentifiers
+
+extension NSWorkspace {
+    /// Open the settings file, created when missing, in the app that the user chose for JSON files.
+    ///
+    /// Without such an app, use the one for plain text: TextEdit, unless the user chose another.
+    ///
+    /// - Returns: Whether an app was found to open the file.
+    @discardableResult
+    func openSettings() -> Bool {
+        try? Settings.createIfMissing(Files.config)
+        if urlForApplication(toOpen: Files.config) != nil { return open(Files.config) }
+        guard let editor = urlForApplication(toOpen: .plainText) else { return false }
+        open([Files.config], withApplicationAt: editor, configuration: OpenConfiguration())
+        return true
+    }
+}
 
 /// Settings of the resident, read again as soon as the file is saved.
 ///

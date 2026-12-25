@@ -51,6 +51,11 @@ package struct FolderMenu {
         selection = visible[min(max(index + rows, 0), visible.count - 1)]
     }
 
+    /// Select a choice. One that is not shown is ignored.
+    package mutating func select(_ choice: FolderChoice) {
+        if visible.contains(choice) { selection = choice }
+    }
+
     /// Apply the search and select its first result. The whole library is only listed without a search.
     private mutating func filter() {
         let words = query.split(whereSeparator: \.isWhitespace)

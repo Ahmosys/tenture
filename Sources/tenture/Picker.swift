@@ -22,6 +22,12 @@ private final class PickerModel {
     }
     /// Thumbnails loaded so far, by wallpaper.
     private(set) var images = [Wallpaper.ID: CGImage]()
+    /// Position of the pointer when the picker opened, a key was pressed or a folder was chosen. `nil` once it has moved.
+    ///
+    /// Images and folders can come under a still pointer, as their list scrolls or changes. They must not take the selection.
+    @ObservationIgnored private var stillPointer: CGPoint? = NSEvent.mouseLocation
+    /// Whether the selection follows the pointer rather than the keyboard.
+    var isPointing: Bool { stillPointer == nil }
     /// Source of the images shown in the grid.
     @ObservationIgnored private let thumbnails: Thumbnails
     /// Closes the panel with the chosen file, or `nil` to cancel.
@@ -47,12 +53,33 @@ private final class PickerModel {
 
     /// Show the images of a folder and close the menu.
     func choose(_ choice: FolderChoice) {
+        stillPointer = NSEvent.mouseLocation
         gallery.folder = choice.folder
         menu = nil
     }
 
+    /// Select the image under the pointer.
+    func hover(_ wallpaper: Wallpaper) {
+        // The grid still sees the pointer through the folder menu.
+        guard menu == nil, pointerHasMoved(), wallpaper != gallery.selection else { return }
+        gallery.select(wallpaper)
+    }
+
+    /// Select the folder under the pointer.
+    func hover(_ choice: FolderChoice) {
+        guard pointerHasMoved(), choice != menu?.selection else { return }
+        menu?.select(choice)
+    }
+
+    /// Tell whether the pointer has the selection, and give it if it just moved.
+    private func pointerHasMoved() -> Bool {
+        if stillPointer != NSEvent.mouseLocation { stillPointer = nil }
+        return isPointing
+    }
+
     /// Handle a key. Returns `false` for the keys that belong to the search field.
     func handle(_ event: NSEvent) -> Bool {
+        stillPointer = NSEvent.mouseLocation
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         // Ask for the key with Command: some layouts only have Latin letters there.
         if modifiers == .command, event.characters(byApplyingModifiers: .command)?.lowercased() == "p" {
@@ -229,7 +256,9 @@ private struct FolderMenuView: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(menu.visible) { choice in
-                        row(choice).onTapGesture { model.choose(choice) }
+                        row(choice)
+                            .onContinuousHover { if case .active = $0 { model.hover(choice) } }
+                            .onTapGesture { model.choose(choice) }
                     }
                 }
                 .padding(Layout.menuPadding)
@@ -240,7 +269,7 @@ private struct FolderMenuView: View {
                 if let id = menu.selection?.id { proxy.scrollTo(id, anchor: .center) }
             }
             .onChange(of: menu.selection) { _, selection in
-                if let id = selection?.id { proxy.scrollTo(id) }
+                if !model.isPointing, let id = selection?.id { proxy.scrollTo(id) }
             }
         }
     }
@@ -344,6 +373,8 @@ private struct PickerView: View {
                         Cell(wallpaper: wallpaper, isSelected: wallpaper == model.gallery.selection,
                              nameColor: model.secondaryColor, image: model.images[wallpaper.id])
                             .task { await model.load(wallpaper) }
+                            // Unlike `onHover`, it also tells when the pointer moves again inside an image.
+                            .onContinuousHover { if case .active = $0 { model.hover(wallpaper) } }
                             .onTapGesture { model.finish(wallpaper.file) }
                     }
                 }
@@ -360,7 +391,8 @@ private struct PickerView: View {
                 if let id = model.gallery.selection?.id { proxy.scrollTo(id, anchor: .center) }
             }
             .onChange(of: model.gallery.selection) { _, selection in
-                guard let id = selection?.id else { return }
+                // An image under the pointer is already visible, and scrolling would move it away.
+                guard !model.isPointing, let id = selection?.id else { return }
                 withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
             }
             // The selection can stay the same while the images around it change.

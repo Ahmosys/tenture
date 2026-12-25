@@ -31,6 +31,16 @@ struct FolderMenuTests {
         #expect(menu.selection == menu.visible.first)
     }
 
+    @Test func `selects only a folder that is shown`() {
+        var menu = FolderMenu(choices(["a/1.jpg", "b/1.jpg"]), selected: nil)
+        let choices = menu.visible
+        menu.select(choices[2])
+        #expect(menu.selection?.folder == "b")
+        menu.query = "b"
+        menu.select(choices[1])
+        #expect(menu.selection?.folder == "b")
+    }
+
     @Test func `searches folders and selects the first result`() {
         var menu = FolderMenu(choices(["Forêt/1.jpg", "nature/alps/1.jpg", "nature/1.jpg"]), selected: nil)
         menu.query = "foret"

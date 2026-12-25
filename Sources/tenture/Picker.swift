@@ -12,8 +12,14 @@ private final class PickerModel {
     var gallery: Gallery
     /// Folder menu, or `nil` while it is closed.
     var menu: FolderMenu?
+    /// Whether the controls are made of Liquid Glass.
+    let isGlass: Bool
     /// Whether there are folders to choose from.
     var hasFolders: Bool { gallery.folders.count > 1 }
+    /// Color of the less important text. On glass, or faded by it, `secondary` is too faint.
+    var secondaryColor: AnyShapeStyle {
+        isGlass ? AnyShapeStyle(Color.primary.opacity(0.75)) : AnyShapeStyle(.secondary)
+    }
     /// Thumbnails loaded so far, by wallpaper.
     private(set) var images = [Wallpaper.ID: CGImage]()
     /// Source of the images shown in the grid.
@@ -21,8 +27,9 @@ private final class PickerModel {
     /// Closes the panel with the chosen file, or `nil` to cancel.
     @ObservationIgnored let finish: (URL?) -> Void
 
-    init(_ gallery: Gallery, thumbnails: Thumbnails, finish: @escaping (URL?) -> Void) {
+    init(_ gallery: Gallery, isGlass: Bool, thumbnails: Thumbnails, finish: @escaping (URL?) -> Void) {
         self.gallery = gallery
+        self.isGlass = isGlass
         self.thumbnails = thumbnails
         self.finish = finish
     }
@@ -92,6 +99,8 @@ private enum Layout {
     static let margin: CGFloat = 24
     static let panel = CGSize(width: 1040, height: 700)
     static let header: CGFloat = 60
+    /// Height of the glass controls of the header.
+    static let control: CGFloat = 38
     static let menuWidth: CGFloat = 280
     static let menuRow: CGFloat = 32
     static let menuPadding: CGFloat = 6
@@ -99,10 +108,65 @@ private enum Layout {
     static let menuRows = 10.5
 }
 
+/// Liquid Glass, kept for what floats above the images. Apple advises against it for backgrounds, so the panel has none.
+extension View {
+    /// Draw a control of the header on a glass capsule, or leave it as it is.
+    @ViewBuilder
+    fileprivate func glassControl(_ isGlass: Bool) -> some View {
+        if #available(macOS 26, *), isGlass {
+            padding(.horizontal, 14).frame(height: Layout.control).glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            self
+        }
+    }
+
+    /// Draw the folder menu on glass, like the popovers of the system, or on a blurred background.
+    @ViewBuilder
+    fileprivate func menuSurface(_ isGlass: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12)
+        if #available(macOS 26, *), isGlass {
+            clipShape(shape).glassEffect(.regular, in: shape)
+        } else {
+            background(.thickMaterial)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(.separator) }
+                .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+        }
+    }
+
+    /// Put the header above the grid. With glass, the images scroll below it.
+    ///
+    /// They fade there to keep the search readable. The scroll edge effect of the system does nothing in this panel.
+    @ViewBuilder
+    fileprivate func header(_ isGlass: Bool, _ header: some View) -> some View {
+        if #available(macOS 26, *), isGlass {
+            mask {
+                VStack(spacing: 0) {
+                    LinearGradient(stops: [.init(color: .black.opacity(0.1), location: 0),
+                                           .init(color: .black.opacity(0.3), location: 0.8),
+                                           .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Layout.header)
+                    Color.black
+                }
+                .ignoresSafeArea()
+            }
+            .safeAreaInset(edge: .top, spacing: 0) { GlassEffectContainer { header } }
+        } else {
+            VStack(spacing: 0) {
+                header
+                Divider()
+                self
+            }
+        }
+    }
+}
+
 /// One image of the grid, with its name.
 private struct Cell: View {
     let wallpaper: Wallpaper
     let isSelected: Bool
+    /// Color of the name when the image is not selected.
+    let nameColor: AnyShapeStyle
     /// Thumbnail, or `nil` while it loads.
     let image: CGImage?
 
@@ -123,7 +187,7 @@ private struct Cell: View {
             }
             Text(wallpaper.name)
                 .font(.callout)
-                .foregroundStyle(isSelected ? .primary : .secondary)
+                .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : nameColor)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -157,10 +221,7 @@ private struct FolderMenuView: View {
         }
         .font(.body)
         .frame(width: Layout.menuWidth)
-        .background(.thickMaterial)
-        .clipShape(.rect(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.separator) }
-        .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+        .menuSurface(model.isGlass)
     }
 
     private var list: some View {
@@ -189,7 +250,7 @@ private struct FolderMenuView: View {
             Text(choice.folder ?? "All folders").lineLimit(1).truncationMode(.middle)
             Spacer()
             if choice.folder == model.gallery.folder { Image(systemName: "checkmark").font(.caption) }
-            Text("\(choice.count)").monospacedDigit().foregroundStyle(.secondary)
+            Text("\(choice.count)").monospacedDigit().foregroundStyle(model.secondaryColor)
         }
         .padding(.horizontal, 8)
         .frame(height: Layout.menuRow)
@@ -211,18 +272,7 @@ private struct PickerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search by name or folder", text: $model.gallery.query)
-                    .textFieldStyle(.plain)
-                    .focused($focus, equals: .search)
-                if model.hasFolders { folderButton }
-            }
-            .font(.title2)
-            .padding(.horizontal, Layout.margin)
-            .frame(height: Layout.header)
-            Divider()
-            grid
+            grid.header(model.isGlass, header)
             Divider()
             footer
         }
@@ -235,7 +285,7 @@ private struct PickerView: View {
                     Color.clear.contentShape(.rect).onTapGesture { model.menu = nil }
                     FolderMenuView(model: model, menu: menu)
                         .focused($focus, equals: .folders)
-                        .padding(.top, Layout.header - 6)
+                        .padding(.top, model.isGlass ? Layout.header : Layout.header - 6)
                         .padding(.trailing, Layout.margin)
                         .onAppear { focus = .folders }
                 }
@@ -248,6 +298,22 @@ private struct PickerView: View {
         }
     }
 
+    private var header: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search by name or folder", text: $model.gallery.query)
+                    .textFieldStyle(.plain)
+                    .focused($focus, equals: .search)
+            }
+            .glassControl(model.isGlass)
+            if model.hasFolders { folderButton }
+        }
+        .font(.title2)
+        .padding(.horizontal, Layout.margin)
+        .frame(height: Layout.header)
+    }
+
     private var folderButton: some View {
         Button { model.toggleMenu() } label: {
             HStack(spacing: 8) {
@@ -256,9 +322,10 @@ private struct PickerView: View {
                 Text("⌘P").foregroundStyle(.secondary)
             }
             .font(.callout)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, model.isGlass ? 0 : 10)
             .padding(.vertical, 6)
-            .background(.quaternary, in: .rect(cornerRadius: 8))
+            .background(model.isGlass ? AnyShapeStyle(.clear) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 8))
+            .glassControl(model.isGlass)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -275,7 +342,7 @@ private struct PickerView: View {
                                          count: Layout.columns), spacing: 0) {
                     ForEach(model.gallery.visible) { wallpaper in
                         Cell(wallpaper: wallpaper, isSelected: wallpaper == model.gallery.selection,
-                             image: model.images[wallpaper.id])
+                             nameColor: model.secondaryColor, image: model.images[wallpaper.id])
                             .task { await model.load(wallpaper) }
                             .onTapGesture { model.finish(wallpaper.file) }
                     }
@@ -353,14 +420,18 @@ private final class PickerPanel: NSPanel {
 ///   - wallpapers: Images to show.
 ///   - current: Path of the wallpaper on each display.
 ///   - target: ID of the display to change. `nil` stands for the one of the panel.
+///   - style: Look of the controls. Before macOS 26, `glass` gives the standard one.
 /// - Returns: The chosen file, or `nil` when the panel is cancelled.
-func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?) throws -> URL? {
+func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?,
+                   style: PickerLook) throws -> URL? {
     let screens = try connectedScreens()
     let screen = screenUnderCursor(screens) ?? screens[0]
+    let isGlass = if #available(macOS 26, *) { style == .glass } else { false }
     let panel = PickerPanel(on: screen)
     var choice: URL?
     let model = PickerModel(
         Gallery(wallpapers, selected: current[target ?? screen.displayID], columns: Layout.columns),
+        isGlass: isGlass,
         // One size for all screens, so that they share the cache.
         thumbnails: Thumbnails(directory: Files.thumbnails,
                                size: CGSize(width: Layout.cell.width * 2, height: Layout.cell.height * 2))

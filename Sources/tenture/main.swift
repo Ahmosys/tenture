@@ -114,7 +114,8 @@ func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws ->
     let target = try display?.display(in: desktop.displays, cursor: desktop.cursor).id
     display = target.map(DisplayChoice.named)
     return try ChangeQueue.withPickerLock(in: Files.storage) {
-        try pickWallpaper(wallpapers, current: desktop.paths, target: target)
+        try pickWallpaper(wallpapers, current: desktop.paths, target: target,
+                          style: settings.pickerStyle ?? .standard)
     } ?? nil
 }
 

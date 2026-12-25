@@ -54,6 +54,8 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 In the folder menu, type to search, use the arrows and Return to choose, and Esc to go back to the grid.
 
+With `"pickerStyle": "glass"`, the search, the folder button and its menu are made of Liquid Glass, and the images scroll below them. It needs macOS 26: earlier versions keep the standard look.
+
 ## Placement
 
 `scaling` adapts an image that does not have the shape of the screen:

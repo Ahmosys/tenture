@@ -33,7 +33,7 @@ struct SchemaTests {
         let values = [
             "transition": Transition.allCases.map(\.rawValue), "mode": WallpaperMode.allCases.map(\.rawValue),
             "sorting": Sorting.allCases.map(\.rawValue), "scaling": Scaling.allCases.map(\.rawValue),
-            "anchor": Anchor.allCases.map(\.rawValue),
+            "anchor": Anchor.allCases.map(\.rawValue), "pickerStyle": PickerLook.allCases.map(\.rawValue),
         ]
         for (key, values) in values {
             #expect(try Set(#require(properties[key]?["enum"] as? [String])) == Set(values), "\(key)")

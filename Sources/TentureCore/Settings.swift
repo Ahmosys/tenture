@@ -3,6 +3,9 @@ import Foundation
 /// Who draws the wallpaper: macOS, or the background process of Tenture.
 package enum WallpaperMode: String, SettingsChoice { case native, resident }
 
+/// Look of the picker: a blurred background, or Liquid Glass, which needs macOS 26.
+package enum PickerLook: String, SettingsChoice { case standard, glass }
+
 /// Settings of one display. `nil` uses the general ones.
 package struct DisplaySettings: Codable, Equatable {
     /// Folder of the wallpapers. `~` is expanded.
@@ -39,6 +42,8 @@ package struct Settings: Codable {
     package var anchor: Anchor?
     /// Color of the bars around the image with `fit`. `nil` means black.
     package var background: HexColor?
+    /// Look of the picker. `nil` means `standard`.
+    package var pickerStyle: PickerLook?
     /// Command to run when a change starts. `nil` or an empty text means none.
     package var onChange: String?
     /// Displays with their own slideshow, by ID, name or part of a name.
@@ -65,6 +70,7 @@ package struct Settings: Codable {
         scaling = try values.decodeIfPresent(Scaling.self, forKey: .scaling)
         anchor = try values.decodeIfPresent(Anchor.self, forKey: .anchor)
         background = try values.decodeIfPresent(HexColor.self, forKey: .background)
+        pickerStyle = try values.decodeIfPresent(PickerLook.self, forKey: .pickerStyle)
         onChange = try values.decodeIfPresent(String.self, forKey: .onChange)
         displays = try values.decodeIfPresent([String: DisplaySettings].self, forKey: .displays) ?? displays
     }

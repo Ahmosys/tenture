@@ -583,6 +583,7 @@ private struct ActionMenuView: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(menu.actions) { action in
+                if menu.hasLineAbove(action) { Divider().padding(.horizontal, 8).padding(.vertical, 5) }
                 HStack {
                     // One width for all, so that the titles line up.
                     Image(systemName: action.symbol).frame(width: 20)

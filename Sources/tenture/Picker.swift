@@ -165,6 +165,11 @@ private final class PickerModel {
         gallery.select(wallpaper)
     }
 
+    /// Tell whether a point of the panel is on the header or the footer, with faded images below it.
+    func isOnBar(_ point: CGPoint) -> Bool {
+        isGlass && (point.y < Layout.header || point.y > size.panel.height - Layout.glassFooter)
+    }
+
     /// Forget an image that the pointer has left.
     func leave(_ wallpaper: Wallpaper) {
         if hovered == wallpaper { hovered = nil }
@@ -299,7 +304,9 @@ private enum Layout {
     static let header: CGFloat = 60
     /// Height of the footer, with the line above it.
     static let footer: CGFloat = 41
-    /// Height of the glass controls of the header.
+    /// Height of the footer over the images, the same as the header.
+    static let glassFooter: CGFloat = 60
+    /// Height of the glass controls.
     static let control: CGFloat = 38
     static let menuWidth: CGFloat = 280
     static let menuRow: CGFloat = 32
@@ -361,11 +368,16 @@ extension View {
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// Put the header above the grid. With glass, the images scroll below it.
+    /// Keep the clicks around the controls of a bar from reaching the images below it.
+    private func blocksClicks() -> some View {
+        background { Color.clear.contentShape(.rect).onTapGesture {}.accessibilityHidden(true) }
+    }
+
+    /// Put the header above the grid and the footer below it. With glass, the images scroll below both.
     ///
-    /// They fade there to keep the search readable. The scroll edge effect of the system does nothing in this panel.
+    /// They fade there to keep the text readable. The scroll edge effect of the system does nothing in this panel.
     @ViewBuilder
-    fileprivate func header(_ isGlass: Bool, _ header: some View) -> some View {
+    fileprivate func bars(_ isGlass: Bool, header: some View, footer: some View) -> some View {
         if #available(macOS 26, *), isGlass {
             mask {
                 VStack(spacing: 0) {
@@ -374,15 +386,23 @@ extension View {
                                            .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom)
                         .frame(height: Layout.header)
                     Color.black
+                    // Stronger than at the top: most of the footer is text without glass behind it.
+                    LinearGradient(stops: [.init(color: .black, location: 0),
+                                           .init(color: .black.opacity(0.05), location: 0.35),
+                                           .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Layout.glassFooter)
                 }
                 .ignoresSafeArea()
             }
-            .safeAreaInset(edge: .top, spacing: 0) { GlassEffectContainer { header } }
+            .safeAreaInset(edge: .top, spacing: 0) { GlassEffectContainer { header.blocksClicks() } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { GlassEffectContainer { footer.blocksClicks() } }
         } else {
             VStack(spacing: 0) {
                 header
                 Divider()
                 self
+                Divider()
+                footer
             }
         }
     }
@@ -601,12 +621,8 @@ private struct PickerView: View {
     private enum Field { case search, folders }
 
     var body: some View {
-        VStack(spacing: 0) {
-            grid.header(model.isGlass, header)
-            Divider()
-            footer
-        }
-        .frame(width: model.size.panel.width, height: model.size.panel.height)
+        grid.bars(model.isGlass, header: header, footer: footer)
+            .frame(width: model.size.panel.width, height: model.size.panel.height)
         .background(.regularMaterial)
         .overlay(alignment: .topTrailing) {
             if let menu = model.menu {
@@ -626,7 +642,7 @@ private struct PickerView: View {
                 ZStack(alignment: .bottomTrailing) {
                     Color.clear.contentShape(.rect).onTapGesture { model.actions = nil }
                     ActionMenuView(model: model, menu: menu)
-                        .padding(.bottom, Layout.footer + 6)
+                        .padding(.bottom, model.isGlass ? Layout.glassFooter : Layout.footer + 6)
                         .padding(.trailing, Layout.margin)
                 }
             }
@@ -704,8 +720,12 @@ private struct PickerView: View {
                              isUnreadable: model.unreadable.contains(wallpaper.id))
                             .task { await model.load(wallpaper) }
                             // Unlike `onHover`, it also tells when the pointer moves again inside an image.
-                            .onContinuousHover { phase in
-                                if case .active = phase { model.hover(wallpaper) } else { model.leave(wallpaper) }
+                            .onContinuousHover(coordinateSpace: .global) { phase in
+                                if case .active(let point) = phase, !model.isOnBar(point) {
+                                    model.hover(wallpaper)
+                                } else {
+                                    model.leave(wallpaper)
+                                }
                             }
                             .onTapGesture { model.finish(wallpaper.file) }
                             // VoiceOver cannot press a tap gesture.
@@ -771,13 +791,13 @@ private struct PickerView: View {
         .font(.callout)
         .foregroundStyle(model.secondaryColor)
         .padding(.horizontal, Layout.margin)
-        .frame(height: Layout.footer - 1)
+        .frame(height: model.isGlass ? Layout.glassFooter : Layout.footer - 1)
     }
 
     /// Number of images, the main keys, then the button that opens every action.
     private var hints: some View {
         HStack(spacing: 10) {
-            Text("\(model.gallery.visible.count) of \(model.gallery.total)   \(model.gallery.selection == nil ? "" : "·   ↩ Apply   ")·   esc \(model.escClears ? "Clear" : "Close")   ·")
+            Text("\(model.gallery.visible.count) of \(model.gallery.total)   \(model.gallery.selection == nil ? "" : "·   ↩ Apply   ")·   esc \(model.escClears ? "Clear" : "Close")\(model.isGlass ? "" : "   ·")")
                 .monospacedDigit()
             actionButton
         }
@@ -791,9 +811,12 @@ private struct PickerView: View {
                 Text("Actions").foregroundStyle(.primary)
                 Text("⌘K").foregroundStyle(isActive ? .primary : model.secondaryColor)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, model.isGlass ? 0 : 10)
             .frame(height: 26)
-            .background { ButtonBackground(isActive: isActive) }
+            .background {
+                if !model.isGlass { ButtonBackground(isActive: isActive) }
+            }
+            .glassControl(model.isGlass)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

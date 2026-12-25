@@ -22,4 +22,11 @@ struct ActionMenuTests {
         menu.select(.close)
         #expect(menu.selection == .close)
     }
+
+    @Test func `a line sets the actions on the image apart`() {
+        let menu = ActionMenu(hasSelection: true)
+        #expect(menu.actions.filter(menu.hasLineAbove) == [.settings])
+        let short = ActionMenu(hasSelection: false)
+        #expect(short.actions.filter(short.hasLineAbove).isEmpty)
+    }
 }

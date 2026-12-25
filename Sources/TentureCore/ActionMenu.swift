@@ -61,6 +61,11 @@ package struct ActionMenu {
         selection = actions[0]
     }
 
+    /// Tell whether a line goes above an action, to set those on the image apart from the others.
+    package func hasLineAbove(_ action: PickerAction) -> Bool {
+        action != actions.first && action == actions.first { !$0.needsSelection }
+    }
+
     /// Move the selection by a number of rows. It stops at the ends of the list.
     package mutating func move(by rows: Int) {
         guard let index = actions.firstIndex(of: selection) else { return }

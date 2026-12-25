@@ -68,6 +68,8 @@ The scroll bar shows while the pointer moves over the images. An image that cann
 
 On a small screen, the picker shows fewer images at once. With VoiceOver, it says the name of each image or folder that you select with the keyboard.
 
+The menus grow from their button as they open. With Reduce Motion, in the accessibility settings of macOS, they only fade in.
+
 When a search finds nothing in the chosen folder but would in another one, Return or a click on **Search All Folders** shows the whole library.
 
 With `"escClearsSearch": false`, Esc always closes, even with a search.

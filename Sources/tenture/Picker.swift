@@ -92,6 +92,17 @@ private final class PickerModel {
         scrollView.flashScrollers()
     }
 
+    /// Search for the text of the field, after an undo that SwiftUI does not see.
+    func search(_ text: String) {
+        if menu == nil { gallery.query = text } else { menu?.query = text }
+    }
+
+    /// Show all the images of the folder again.
+    func clearSearch() {
+        stillPointer = NSEvent.mouseLocation
+        gallery.query = ""
+    }
+
     /// Search the whole library instead of one folder.
     func searchAllFolders() {
         stillPointer = NSEvent.mouseLocation
@@ -183,7 +194,7 @@ private final class PickerModel {
             }
         default:
             guard event.charactersIgnoringModifiers == "\u{1b}" else { return false }
-            if escClears { gallery.query = "" } else { finish(nil) }
+            if escClears { clearSearch() } else { finish(nil) }
         }
         return true
     }
@@ -489,6 +500,17 @@ private struct PickerView: View {
                 TextField("Search by name or folder", text: $model.gallery.query)
                     .textFieldStyle(.plain)
                     .focused($focus, equals: .search)
+                if !model.gallery.query.isEmpty {
+                    Button { model.clearSearch() } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.body)
+                            .foregroundStyle(model.secondaryColor)
+                            .frame(width: 24, height: 24)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
+                }
             }
             .glassControl(model.isGlass)
             if model.hasFolders { folderButton }
@@ -636,6 +658,9 @@ private final class PickerPanel: NSPanel {
 /// macOS looks for these shortcuts in the main menu, even that of a process which never shows it.
 private func editingMenu() -> NSMenu {
     let edit = NSMenu(title: "Edit")
+    // AppKit has no Swift declaration for these two.
+    edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+    edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
     edit.addItem(withTitle: "Cut", action: #selector(NSText.cut), keyEquivalent: "x")
     edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
     edit.addItem(withTitle: "Paste", action: #selector(NSText.paste), keyEquivalent: "v")
@@ -643,6 +668,17 @@ private func editingMenu() -> NSMenu {
     let menu = NSMenu()
     menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
     return menu
+}
+
+/// Update the search after each undo and redo. They change the text of a field without telling SwiftUI.
+private func observeUndo(in panel: NSPanel, _ model: PickerModel) -> [any NSObjectProtocol] {
+    [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange].map { name in
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak panel, weak model] _ in
+            MainActor.assumeIsolated {
+                if let editor = panel?.firstResponder as? NSTextView { model?.search(editor.string) }
+            }
+        }
+    }
 }
 
 /// Show the library in a panel and wait for a choice.
@@ -686,10 +722,12 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
                                                        queue: .main) { _ in
         MainActor.assumeIsolated { model.finish(nil) }
     }
+    let undo = observeUndo(in: panel, model)
     panel.makeKeyAndOrderFront(nil)
     NSApplication.shared.runModal(for: panel)
     // Stop observing first: closing the panel also takes the keyboard away from it.
     NotificationCenter.default.removeObserver(focus)
+    undo.forEach(NotificationCenter.default.removeObserver)
     if let keys { NSEvent.removeMonitor(keys) }
     panel.orderOut(nil)
     return choice

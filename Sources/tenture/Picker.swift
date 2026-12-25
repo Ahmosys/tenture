@@ -14,6 +14,10 @@ private final class PickerModel {
     var menu: FolderMenu?
     /// Whether the controls are made of Liquid Glass.
     let isGlass: Bool
+    /// Whether Esc clears the search before it closes.
+    private let escClearsSearch: Bool
+    /// Whether Esc would clear the search that has the keyboard, rather than close.
+    var escClears: Bool { escClearsSearch && !(menu?.query ?? gallery.query).isEmpty }
     /// Whether there are folders to choose from.
     var hasFolders: Bool { gallery.folders.count > 1 }
     /// Color of the less important text. On glass, or faded by it, `secondary` is too faint.
@@ -33,9 +37,11 @@ private final class PickerModel {
     /// Closes the panel with the chosen file, or `nil` to cancel.
     @ObservationIgnored let finish: (URL?) -> Void
 
-    init(_ gallery: Gallery, isGlass: Bool, thumbnails: Thumbnails, finish: @escaping (URL?) -> Void) {
+    init(_ gallery: Gallery, isGlass: Bool, escClearsSearch: Bool, thumbnails: Thumbnails,
+         finish: @escaping (URL?) -> Void) {
         self.gallery = gallery
         self.isGlass = isGlass
+        self.escClearsSearch = escClearsSearch
         self.thumbnails = thumbnails
         self.finish = finish
     }
@@ -97,7 +103,7 @@ private final class PickerModel {
             if let selection = menu?.selection { choose(selection) }
         default:
             guard event.charactersIgnoringModifiers == "\u{1b}" else { return false }
-            menu = nil
+            if escClears { menu?.query = "" } else { menu = nil }
         }
         return true
     }
@@ -112,7 +118,7 @@ private final class PickerModel {
             if let selection = gallery.selection { finish(selection.file) }
         default:
             guard event.charactersIgnoringModifiers == "\u{1b}" else { return false }
-            finish(nil)
+            if escClears { gallery.query = "" } else { finish(nil) }
         }
         return true
     }
@@ -396,7 +402,7 @@ private struct PickerView: View {
                 withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
             }
             // The selection can stay the same while the images around it change.
-            .onChange(of: model.gallery.folder) {
+            .onChange(of: [model.gallery.folder, model.gallery.query]) {
                 if let id = model.gallery.selection?.id { proxy.scrollTo(id, anchor: .center) }
             }
         }
@@ -413,7 +419,7 @@ private struct PickerView: View {
                     .truncationMode(.middle)
             }
             Spacer()
-            Text("\(model.gallery.visible.count) of \(model.gallery.total)   ·   ↩ Apply   ·   esc Close")
+            Text("\(model.gallery.visible.count) of \(model.gallery.total)   ·   ↩ Apply   ·   esc \(model.escClears ? "Clear" : "Close")")
                 .monospacedDigit()
         }
         .font(.callout)
@@ -453,9 +459,10 @@ private final class PickerPanel: NSPanel {
 ///   - current: Path of the wallpaper on each display.
 ///   - target: ID of the display to change. `nil` stands for the one of the panel.
 ///   - style: Look of the controls. Before macOS 26, `glass` gives the standard one.
+///   - escClearsSearch: Whether Esc clears the search before it closes the panel.
 /// - Returns: The chosen file, or `nil` when the panel is cancelled.
 func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?,
-                   style: PickerLook) throws -> URL? {
+                   style: PickerLook, escClearsSearch: Bool) throws -> URL? {
     let screens = try connectedScreens()
     let screen = screenUnderCursor(screens) ?? screens[0]
     let isGlass = if #available(macOS 26, *) { style == .glass } else { false }
@@ -464,6 +471,7 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
     let model = PickerModel(
         Gallery(wallpapers, selected: current[target ?? screen.displayID], columns: Layout.columns),
         isGlass: isGlass,
+        escClearsSearch: escClearsSearch,
         // One size for all screens, so that they share the cache.
         thumbnails: Thumbnails(directory: Files.thumbnails,
                                size: CGSize(width: Layout.cell.width * 2, height: Layout.cell.height * 2))

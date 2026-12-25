@@ -10,6 +10,8 @@ import TentureCore
 private final class PickerModel {
     /// Images, search and selection.
     var gallery: Gallery
+    /// Size of the panel and of its grid.
+    let size: PickerSize
     /// Folder menu, or `nil` while it is closed.
     var menu: FolderMenu?
     /// Whether the controls are made of Liquid Glass.
@@ -37,9 +39,10 @@ private final class PickerModel {
     /// Closes the panel with the chosen file, or `nil` to cancel.
     @ObservationIgnored let finish: (URL?) -> Void
 
-    init(_ gallery: Gallery, isGlass: Bool, escClearsSearch: Bool, thumbnails: Thumbnails,
-         finish: @escaping (URL?) -> Void) {
+    init(_ gallery: Gallery, size: PickerSize, isGlass: Bool, escClearsSearch: Bool,
+         thumbnails: Thumbnails, finish: @escaping (URL?) -> Void) {
         self.gallery = gallery
+        self.size = size
         self.isGlass = isGlass
         self.escClearsSearch = escClearsSearch
         self.thumbnails = thumbnails
@@ -139,8 +142,8 @@ private final class PickerModel {
         case .rightArrow: gallery.move(.right)
         case .upArrow: gallery.move(.up)
         case .downArrow: gallery.move(.down)
-        case .pageUp: gallery.move(.up, rows: Layout.rows)
-        case .pageDown: gallery.move(.down, rows: Layout.rows)
+        case .pageUp: gallery.move(.up, rows: size.rows)
+        case .pageDown: gallery.move(.down, rows: size.rows)
         case .carriageReturn, .enter:
             if let selection = gallery.selection { finish(selection.file) }
         default:
@@ -153,14 +156,18 @@ private final class PickerModel {
 
 /// Sizes of the picker, in points.
 private enum Layout {
-    static let columns = 4
-    /// Number of whole rows shown at once.
-    static let rows = 3
     static let cell = CGSize(width: 236, height: 148)
     static let spacing: CGFloat = 16
     static let margin: CGFloat = 24
+    /// Height of the name below an image, with the space between them.
+    static let name: CGFloat = 21
+    /// Panel on a screen that is large enough.
     static let panel = CGSize(width: 1040, height: 700)
+    /// Smallest space between the panel and the edges of the screen.
+    static let screenMargin: CGFloat = 16
     static let header: CGFloat = 60
+    /// Height of the footer, with the line above it.
+    static let footer: CGFloat = 41
     /// Height of the glass controls of the header.
     static let control: CGFloat = 38
     static let menuWidth: CGFloat = 280
@@ -168,6 +175,16 @@ private enum Layout {
     static let menuPadding: CGFloat = 6
     /// Most rows of the folder menu shown at once. The half row tells that the list goes on.
     static let menuRows = 10.5
+    /// Height of the search of the folder menu, with the line below it.
+    static let menuSearch: CGFloat = 38
+
+    /// Size of the picker on a screen.
+    @MainActor
+    static func size(on screen: NSScreen) -> PickerSize {
+        PickerSize(fitting: screen.visibleFrame.insetBy(dx: screenMargin, dy: screenMargin).size, largest: panel,
+                   cell: CGSize(width: cell.width, height: cell.height + name),
+                   spacing: spacing, margin: margin, bars: header + footer)
+    }
 }
 
 /// Liquid Glass, kept for what floats above the images. Apple advises against it for backgrounds, so the panel has none.
@@ -286,6 +303,13 @@ private struct FolderMenuView: View {
         .menuSurface(model.isGlass)
     }
 
+    /// Height of the list: that of its rows, up to a limit or to the bottom of a small panel.
+    private var listHeight: CGFloat {
+        min(CGFloat(menu.visible.count) * Layout.menuRow + 2 * Layout.menuPadding,
+            Layout.menuRows * Layout.menuRow + Layout.menuPadding,
+            model.size.panel.height - Layout.header - Layout.menuSearch - Layout.margin)
+    }
+
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -298,8 +322,7 @@ private struct FolderMenuView: View {
                 }
                 .padding(Layout.menuPadding)
             }
-            .frame(height: min(CGFloat(menu.visible.count) * Layout.menuRow + 2 * Layout.menuPadding,
-                               Layout.menuRows * Layout.menuRow + Layout.menuPadding))
+            .frame(height: listHeight)
             .onAppear {
                 if let id = menu.selection?.id { proxy.scrollTo(id, anchor: .center) }
             }
@@ -340,7 +363,7 @@ private struct PickerView: View {
             Divider()
             footer
         }
-        .frame(width: Layout.panel.width, height: Layout.panel.height)
+        .frame(width: model.size.panel.width, height: model.size.panel.height)
         .background(.regularMaterial)
         .overlay(alignment: .topTrailing) {
             if let menu = model.menu {
@@ -403,7 +426,7 @@ private struct PickerView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(Layout.cell.width), spacing: Layout.spacing),
-                                         count: Layout.columns), spacing: 0) {
+                                         count: model.size.columns), spacing: 0) {
                     ForEach(model.gallery.visible) { wallpaper in
                         Cell(wallpaper: wallpaper, isSelected: wallpaper == model.gallery.selection,
                              nameColor: model.secondaryColor, image: model.images[wallpaper.id])
@@ -464,10 +487,10 @@ private struct PickerView: View {
 private final class PickerPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
-    init(on screen: NSScreen) {
+    init(on screen: NSScreen, size: CGSize) {
         let area = screen.visibleFrame
-        let origin = CGPoint(x: area.midX - Layout.panel.width / 2, y: area.midY - Layout.panel.height / 2)
-        super.init(contentRect: CGRect(origin: origin, size: Layout.panel),
+        let origin = CGPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2)
+        super.init(contentRect: CGRect(origin: origin, size: size),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .modalPanel
         isOpaque = false
@@ -509,10 +532,12 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
     let screens = try connectedScreens()
     let screen = screenUnderCursor(screens) ?? screens[0]
     let isGlass = if #available(macOS 26, *) { style == .glass } else { false }
-    let panel = PickerPanel(on: screen)
+    let size = Layout.size(on: screen)
+    let panel = PickerPanel(on: screen, size: size.panel)
     var choice: URL?
     let model = PickerModel(
-        Gallery(wallpapers, selected: current[target ?? screen.displayID], columns: Layout.columns),
+        Gallery(wallpapers, selected: current[target ?? screen.displayID], columns: size.columns),
+        size: size,
         isGlass: isGlass,
         escClearsSearch: escClearsSearch,
         // One size for all screens, so that they share the cache.

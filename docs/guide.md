@@ -61,6 +61,8 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to clear the search, then to go back to the grid.
 
+On a small screen, the picker shows fewer images at once.
+
 With `"escClearsSearch": false`, Esc always closes, even with a search.
 
 With `"pickerStyle": "glass"`, the search, the folder button and its menu are made of Liquid Glass, and the images scroll below them. It needs macOS 26: earlier versions keep the standard look.

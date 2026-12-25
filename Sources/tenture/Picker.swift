@@ -450,6 +450,20 @@ private final class PickerPanel: NSPanel {
     }
 }
 
+/// Create the menu that gives text fields their editing shortcuts, such as ⌘A.
+///
+/// macOS looks for these shortcuts in the main menu, even that of a process which never shows it.
+private func editingMenu() -> NSMenu {
+    let edit = NSMenu(title: "Edit")
+    edit.addItem(withTitle: "Cut", action: #selector(NSText.cut), keyEquivalent: "x")
+    edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    edit.addItem(withTitle: "Paste", action: #selector(NSText.paste), keyEquivalent: "v")
+    edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")
+    let menu = NSMenu()
+    menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+    return menu
+}
+
 /// Show the library in a panel and wait for a choice.
 ///
 /// The panel opens on the screen of the pointer. Clicking elsewhere cancels it.
@@ -480,6 +494,7 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
         NSApplication.shared.stopModal()
     }
     panel.contentView = NSHostingView(rootView: PickerView(model: model))
+    NSApplication.shared.mainMenu = editingMenu()
 
     let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { model.handle($0) ? nil : $0 }
     let focus = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel,

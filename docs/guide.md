@@ -46,7 +46,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 | Input | Effect |
 |---|---|
-| Letters | Search in names and folders. Several words must all match. |
+| Letters | Search in names and folders. Several words must all match. The usual shortcuts work, such as ⌘A, ⌘C and ⌘V |
 | ⌘P | Choose a folder to show, with its subfolders. The search then stays in this folder |
 | Arrows, or the pointer | Move the selection |
 | Return, or a click | Apply |

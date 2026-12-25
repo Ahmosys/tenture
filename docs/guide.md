@@ -61,7 +61,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to clear the search, then to go back to the grid.
 
-The scroll bar shows while the pointer moves over the images.
+The scroll bar shows while the pointer moves over the images. An image that cannot be read has a warning sign.
 
 On a small screen, the picker shows fewer images at once. With VoiceOver, it says the name of each image or folder that you select with the keyboard.
 

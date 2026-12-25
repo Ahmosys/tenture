@@ -32,6 +32,8 @@ private final class PickerModel {
     let secondaryColor = Color.primary.opacity(0.75)
     /// Thumbnails loaded so far, by wallpaper.
     private(set) var images = [Wallpaper.ID: CGImage]()
+    /// Wallpapers whose file cannot be read.
+    private(set) var unreadable = Set<Wallpaper.ID>()
     /// Position of the pointer when the picker opened, a key was pressed or a folder was chosen. `nil` once it has moved.
     ///
     /// Images and folders can come under a still pointer, as their list scrolls or changes. They must not take the selection.
@@ -59,7 +61,11 @@ private final class PickerModel {
     /// Load the thumbnail of a wallpaper that became visible.
     func load(_ wallpaper: Wallpaper) async {
         guard images[wallpaper.id] == nil else { return }
-        images[wallpaper.id] = await thumbnails.image(for: wallpaper.file)
+        let image = await thumbnails.image(for: wallpaper.file)
+        // Loading also gives nothing when the image left the screen before the end.
+        if image == nil, Task.isCancelled { return }
+        images[wallpaper.id] = image
+        if image == nil { unreadable.insert(wallpaper.id) }
     }
 
     /// Open the folder menu, or close it without a choice.
@@ -303,6 +309,13 @@ private struct Cell: View {
     let nameColor: Color
     /// Thumbnail, or `nil` while it loads.
     let image: CGImage?
+    /// Whether the file cannot be read.
+    let isUnreadable: Bool
+    /// What VoiceOver says after the name.
+    private var status: String {
+        [isCurrent ? "Current wallpaper" : nil, isUnreadable ? "Cannot be read" : nil].compactMap(\.self)
+            .joined(separator: ", ")
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -310,6 +323,12 @@ private struct Cell: View {
                 Rectangle().fill(.quaternary)
                 if let image {
                     Image(decorative: image, scale: 1).resizable().scaledToFill()
+                } else if isUnreadable {
+                    VStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle").font(.title2)
+                        Text("Cannot be read").font(.callout)
+                    }
+                    .foregroundStyle(nameColor)
                 }
             }
             .frame(width: Layout.cell.width, height: Layout.cell.height)
@@ -341,7 +360,7 @@ private struct Cell: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(wallpaper.name)
-        .accessibilityValue(isCurrent ? "Current wallpaper" : "")
+        .accessibilityValue(status)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
@@ -428,6 +447,7 @@ private struct FolderMenuView: View {
 private struct PickerView: View {
     @Bindable var model: PickerModel
     @FocusState private var focus: Field?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The two text fields, of which one has the keyboard.
     private enum Field { case search, folders }
@@ -505,7 +525,8 @@ private struct PickerView: View {
                     ForEach(model.gallery.visible) { wallpaper in
                         Cell(wallpaper: wallpaper, isSelected: wallpaper == model.gallery.selection,
                              isCurrent: wallpaper.id == model.current,
-                             nameColor: model.secondaryColor, image: model.images[wallpaper.id])
+                             nameColor: model.secondaryColor, image: model.images[wallpaper.id],
+                             isUnreadable: model.unreadable.contains(wallpaper.id))
                             .task { await model.load(wallpaper) }
                             // Unlike `onHover`, it also tells when the pointer moves again inside an image.
                             .onContinuousHover { if case .active = $0 { model.hover(wallpaper) } }
@@ -532,7 +553,7 @@ private struct PickerView: View {
                 if !model.isPointing { announce(selection?.name ?? model.emptyMessage) }
                 // An image under the pointer is already visible, and scrolling would move it away.
                 guard !model.isPointing, let id = selection?.id else { return }
-                withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { proxy.scrollTo(id) }
             }
             // The selection can stay the same while the images around it change.
             .onChange(of: [model.gallery.folder, model.gallery.query]) {

@@ -187,6 +187,14 @@ private enum Layout {
     }
 }
 
+/// Make VoiceOver say what the keyboard selected. Its own cursor stays in the search field.
+@MainActor
+private func announce(_ text: String) {
+    guard let window = NSApplication.shared.keyWindow else { return }
+    NSAccessibility.post(element: window, notification: .announcementRequested,
+                         userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+}
+
 /// Liquid Glass, kept for what floats above the images. Apple advises against it for backgrounds, so the panel has none.
 extension View {
     /// Draw a control of the header on a glass capsule, or leave it as it is.
@@ -300,7 +308,14 @@ private struct FolderMenuView: View {
         }
         .font(.body)
         .frame(width: Layout.menuWidth)
+        .onChange(of: menu.selection) { _, selection in
+            guard !model.isPointing else { return }
+            announce(selection.map { $0.folder ?? "All folders" } ?? "No folder found")
+        }
         .menuSurface(model.isGlass)
+        // VoiceOver must not reach the images below the menu.
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
     }
 
     /// Height of the list: that of its rows, up to a limit or to the bottom of a small panel.
@@ -318,6 +333,8 @@ private struct FolderMenuView: View {
                         row(choice)
                             .onContinuousHover { if case .active = $0 { model.hover(choice) } }
                             .onTapGesture { model.choose(choice) }
+                            // VoiceOver cannot press a tap gesture.
+                            .accessibilityAction { model.choose(choice) }
                     }
                 }
                 .padding(Layout.menuPadding)
@@ -434,6 +451,8 @@ private struct PickerView: View {
                             // Unlike `onHover`, it also tells when the pointer moves again inside an image.
                             .onContinuousHover { if case .active = $0 { model.hover(wallpaper) } }
                             .onTapGesture { model.finish(wallpaper.file) }
+                            // VoiceOver cannot press a tap gesture.
+                            .accessibilityAction { model.finish(wallpaper.file) }
                     }
                 }
                 .padding(.horizontal, Layout.margin)
@@ -449,6 +468,7 @@ private struct PickerView: View {
                 if let id = model.gallery.selection?.id { proxy.scrollTo(id, anchor: .center) }
             }
             .onChange(of: model.gallery.selection) { _, selection in
+                if !model.isPointing { announce(selection?.name ?? "No wallpaper found") }
                 // An image under the pointer is already visible, and scrolling would move it away.
                 guard !model.isPointing, let id = selection?.id else { return }
                 withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }

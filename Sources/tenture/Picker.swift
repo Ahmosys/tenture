@@ -87,18 +87,38 @@ private final class PickerModel {
     func handle(_ event: NSEvent) -> Bool {
         stillPointer = NSEvent.mouseLocation
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        // Ask for the key with Command: some layouts only have Latin letters there.
-        if modifiers == .command, event.characters(byApplyingModifiers: .command)?.lowercased() == "p" {
-            toggleMenu()
-            return true
-        }
+        if modifiers == .command, handleCommand(event) { return true }
         return menu == nil ? handleInGrid(event) : handleInMenu(event)
+    }
+
+    /// Handle a key pressed with Command. Returns `false` for those that have no special meaning.
+    private func handleCommand(_ event: NSEvent) -> Bool {
+        switch event.specialKey {
+        case .upArrow: if menu == nil { gallery.move(.first) } else { menu?.move(by: -gallery.folders.count) }
+        case .downArrow: if menu == nil { gallery.move(.last) } else { menu?.move(by: gallery.folders.count) }
+        case .carriageReturn, .enter:
+            guard menu == nil, let selection = gallery.selection else { return false }
+            NSWorkspace.shared.activateFileViewerSelecting([selection.file])
+            finish(nil)
+        default:
+            // Ask for the key with Command: some layouts only have Latin letters there.
+            switch event.characters(byApplyingModifiers: .command)?.lowercased() {
+            case "p": toggleMenu()
+            case "r": if menu == nil { gallery.selectRandom() }
+            case "w": finish(nil)
+            case ",": if NSWorkspace.shared.openSettings() { finish(nil) } else { NSSound.beep() }
+            default: return false
+            }
+        }
+        return true
     }
 
     private func handleInMenu(_ event: NSEvent) -> Bool {
         switch event.specialKey {
         case .upArrow: menu?.move(by: -1)
         case .downArrow: menu?.move(by: 1)
+        case .pageUp: menu?.move(by: -Int(Layout.menuRows))
+        case .pageDown: menu?.move(by: Int(Layout.menuRows))
         case .carriageReturn, .enter:
             if let selection = menu?.selection { choose(selection) }
         default:
@@ -114,6 +134,8 @@ private final class PickerModel {
         case .rightArrow: gallery.move(.right)
         case .upArrow: gallery.move(.up)
         case .downArrow: gallery.move(.down)
+        case .pageUp: gallery.move(.up, rows: Layout.rows)
+        case .pageDown: gallery.move(.down, rows: Layout.rows)
         case .carriageReturn, .enter:
             if let selection = gallery.selection { finish(selection.file) }
         default:
@@ -127,6 +149,8 @@ private final class PickerModel {
 /// Sizes of the picker, in points.
 private enum Layout {
     static let columns = 4
+    /// Number of whole rows shown at once.
+    static let rows = 3
     static let cell = CGSize(width: 236, height: 148)
     static let spacing: CGFloat = 16
     static let margin: CGFloat = 24

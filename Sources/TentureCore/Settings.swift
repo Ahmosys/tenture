@@ -163,6 +163,21 @@ package struct Settings: Codable {
         try edit(file, "autoChange", to: "\"\(autoChange)\"")
     }
 
+    /// Write the default settings, unless the file exists.
+    package static func createIfMissing(_ file: URL) throws {
+        let target = file.resolvingSymlinksInPath()
+        guard !FileManager.default.fileExists(atPath: target.path) else { return }
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try defaultText().write(to: target, atomically: true, encoding: .utf8)
+    }
+
+    /// Return the content of a new settings file.
+    private static func defaultText() throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return String(decoding: try encoder.encode(Settings()), as: UTF8.self) + "\n"
+    }
+
     /// Change one key of a settings file, created with the defaults when missing.
     ///
     /// Only the value is replaced, to keep comments, unknown keys and layout.
@@ -173,9 +188,7 @@ package struct Settings: Codable {
         if fm.fileExists(atPath: target.path) {
             source = JSONText(text: try String(contentsOf: target, encoding: .utf8))
         } else {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            source = JSONText(text: String(decoding: try encoder.encode(Settings()), as: UTF8.self) + "\n")
+            source = JSONText(text: try defaultText())
         }
         guard source.set(key, to: literal)
         else { throw TentureError.unreadable(path: target.path, reason: "not a JSON object") }

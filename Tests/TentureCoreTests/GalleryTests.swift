@@ -73,6 +73,30 @@ struct GalleryTests {
         #expect(gallery.selection?.name == "\(end)")
     }
 
+    /// Fourteen images in rows of four, moved by pages of three rows: the last row is 12 13
+    @Test(arguments: [
+        (1, .down, 13), (3, .down, 13), (5, .down, 13), (13, .down, 13), (13, .up, 1), (9, .up, 1), (2, .up, 2),
+        (6, .first, 0), (6, .last, 13),
+    ] as [(Int, Gallery.Direction, Int)])
+    func `moves by pages and to the ends`(start: Int, direction: Gallery.Direction, end: Int) {
+        var gallery = gallery((0..<14).map { "\($0).jpg" }, selected: "\(start).jpg")
+        gallery.move(direction, rows: 3)
+        #expect(gallery.selection?.name == "\(end)")
+    }
+
+    @Test func `selects another shown image at random`() {
+        var gallery = gallery(["a/one.jpg", "a/two.jpg", "b/three.jpg"])
+        gallery.folder = "a"
+        gallery.selectRandom()
+        #expect(gallery.selection?.name == "two")
+        gallery.query = "two"
+        gallery.selectRandom()
+        #expect(gallery.selection?.name == "two")
+        gallery.query = "zzz"
+        gallery.selectRandom()
+        #expect(gallery.selection == nil)
+    }
+
     @Test func `moving in an empty grid does nothing`() {
         var gallery = gallery([])
         gallery.move(.down)

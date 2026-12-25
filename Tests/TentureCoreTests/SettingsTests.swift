@@ -32,6 +32,17 @@ struct SettingsTests {
         }
     }
 
+    @Test func `missing settings are created, existing ones are kept`() throws {
+        try withDirectory { directory in
+            let file = directory.appendingPathComponent("new/config.json")
+            try Settings.createIfMissing(file)
+            #expect(try load(file, fallback: Settings()).directory == Settings().directory)
+            try Data("not JSON".utf8).write(to: file)
+            try Settings.createIfMissing(file)
+            #expect(try String(contentsOf: file, encoding: .utf8) == "not JSON")
+        }
+    }
+
     @Test func `the interval of automatic changes is saved and turned off`() throws {
         try withDirectory { directory in
             let file = directory.appendingPathComponent("config.json")

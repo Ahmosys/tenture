@@ -16,6 +16,8 @@ private final class PickerModel {
     let current: Wallpaper.ID?
     /// Folder menu, or `nil` while it is closed.
     var menu: FolderMenu?
+    /// Whether the pointer is over the folder button.
+    var isOverFolders = false
     /// Whether the controls are made of Liquid Glass.
     let isGlass: Bool
     /// Whether Esc clears the search before it closes.
@@ -497,21 +499,30 @@ private struct PickerView: View {
     }
 
     private var folderButton: some View {
-        Button { model.toggleMenu() } label: {
+        let isActive = model.isOverFolders || model.menu != nil
+        let detailColor = isActive ? .primary : model.secondaryColor
+        return Button { model.toggleMenu() } label: {
             HStack(spacing: 8) {
                 Image(systemName: "folder")
                 Text(model.gallery.folder ?? "All folders").lineLimit(1).truncationMode(.middle)
-                Text("⌘P").foregroundStyle(model.secondaryColor)
+                Text("⌘P").foregroundStyle(detailColor)
+                Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(detailColor)
             }
             .font(.callout)
             .padding(.horizontal, model.isGlass ? 0 : 10)
             .padding(.vertical, 6)
-            .background(model.isGlass ? AnyShapeStyle(.clear) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 8))
+            .background {
+                // Glass has its own background and its own effect under the pointer.
+                if !model.isGlass {
+                    RoundedRectangle(cornerRadius: 8).fill(.quaternary)
+                        .overlay { RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(isActive ? 0.08 : 0)) }
+                }
+            }
             .glassControl(model.isGlass)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .focusable(false)
+        .onHover { model.isOverFolders = $0 }
         .frame(maxWidth: Layout.menuWidth, alignment: .trailing)
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityLabel("Folder: \(model.gallery.folder ?? "all")")

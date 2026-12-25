@@ -42,7 +42,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 ![The picker, a grid of wallpaper thumbnails filtered by a folder and a search](picker.png)
 
-`tenture pick` opens on the screen of the pointer, with the current wallpaper selected.
+`tenture pick` opens on the screen of the pointer, with the current wallpaper selected. A check mark stays on it when you select another one.
 
 | Input | Effect |
 |---|---|

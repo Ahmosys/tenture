@@ -61,7 +61,7 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to clear the search, then to go back to the grid.
 
-On a small screen, the picker shows fewer images at once.
+On a small screen, the picker shows fewer images at once. With VoiceOver, it says the name of each image or folder that you select with the keyboard.
 
 With `"escClearsSearch": false`, Esc always closes, even with a search.
 

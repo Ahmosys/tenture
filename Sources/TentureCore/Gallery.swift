@@ -53,6 +53,12 @@ package struct Gallery {
     package var query = "" { didSet { filter() } }
     /// Only show this folder and its subfolders. `nil` shows the whole library.
     package var folder: String? { didSet { filter() } }
+    /// Whether the search finds nothing in the folder, but would in the whole library.
+    package var isFoundElsewhere: Bool {
+        guard visible.isEmpty, folder != nil else { return false }
+        let words = query.split(whereSeparator: \.isWhitespace)
+        return all.contains { $0.matches(words, in: nil) }
+    }
     /// What the folder menu offers.
     package let folders: [FolderChoice]
     /// Whole library.

@@ -22,6 +22,10 @@ private final class PickerModel {
     var escClears: Bool { escClearsSearch && !(menu?.query ?? gallery.query).isEmpty }
     /// Whether there are folders to choose from.
     var hasFolders: Bool { gallery.folders.count > 1 }
+    /// What to say when no image matches the search.
+    var emptyMessage: String {
+        "No results for “\(gallery.query)”" + (gallery.folder.map { " in “\($0)”" } ?? "")
+    }
     /// Color of the less important text. On glass, or faded by it, `secondary` is too faint.
     var secondaryColor: AnyShapeStyle {
         isGlass ? AnyShapeStyle(Color.primary.opacity(0.75)) : AnyShapeStyle(.secondary)
@@ -65,6 +69,12 @@ private final class PickerModel {
         stillPointer = NSEvent.mouseLocation
         gallery.folder = choice.folder
         menu = nil
+    }
+
+    /// Search the whole library instead of one folder.
+    func searchAllFolders() {
+        stillPointer = NSEvent.mouseLocation
+        gallery.folder = nil
     }
 
     /// Select the image under the pointer.
@@ -145,7 +155,11 @@ private final class PickerModel {
         case .pageUp: gallery.move(.up, rows: size.rows)
         case .pageDown: gallery.move(.down, rows: size.rows)
         case .carriageReturn, .enter:
-            if let selection = gallery.selection { finish(selection.file) }
+            if let selection = gallery.selection {
+                finish(selection.file)
+            } else if gallery.isFoundElsewhere {
+                searchAllFolders()
+            }
         default:
             guard event.charactersIgnoringModifiers == "\u{1b}" else { return false }
             if escClears { gallery.query = "" } else { finish(nil) }
@@ -461,14 +475,14 @@ private struct PickerView: View {
             // An always-visible scroll bar would push the grid off center.
             .scrollIndicators(.never)
             .overlay {
-                if model.gallery.visible.isEmpty { Text("No wallpaper found").foregroundStyle(.secondary) }
+                if model.gallery.visible.isEmpty { emptyState }
             }
             // Unwrap the ID first: an optional one compiles but never matches a cell.
             .onAppear {
                 if let id = model.gallery.selection?.id { proxy.scrollTo(id, anchor: .center) }
             }
             .onChange(of: model.gallery.selection) { _, selection in
-                if !model.isPointing { announce(selection?.name ?? "No wallpaper found") }
+                if !model.isPointing { announce(selection?.name ?? model.emptyMessage) }
                 // An image under the pointer is already visible, and scrolling would move it away.
                 guard !model.isPointing, let id = selection?.id else { return }
                 withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
@@ -478,6 +492,22 @@ private struct PickerView: View {
                 if let id = model.gallery.selection?.id { proxy.scrollTo(id, anchor: .center) }
             }
         }
+    }
+
+    /// What the grid shows when nothing matches, with a way out when the folder is the cause.
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Text(model.emptyMessage).font(.title3).lineLimit(2).truncationMode(.middle)
+            if model.gallery.isFoundElsewhere {
+                Button("Search All Folders  ↩") { model.searchAllFolders() }
+                    .controlSize(.large)
+                    .accessibilityLabel("Search All Folders")
+            } else {
+                Text("Try another word.").foregroundStyle(model.secondaryColor)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(Layout.margin)
     }
 
     private var footer: some View {
@@ -491,7 +521,7 @@ private struct PickerView: View {
                     .truncationMode(.middle)
             }
             Spacer()
-            Text("\(model.gallery.visible.count) of \(model.gallery.total)   ·   ↩ Apply   ·   esc \(model.escClears ? "Clear" : "Close")")
+            Text("\(model.gallery.visible.count) of \(model.gallery.total)   \(model.gallery.selection == nil ? "" : "·   ↩ Apply   ")·   esc \(model.escClears ? "Clear" : "Close")")
                 .monospacedDigit()
         }
         .font(.callout)

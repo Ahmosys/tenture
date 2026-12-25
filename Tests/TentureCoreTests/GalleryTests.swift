@@ -53,6 +53,19 @@ struct GalleryTests {
         #expect(gallery.visible.map(\.folder) == ["nature", "nature 2"])
     }
 
+    @Test func `tells when a search has results in other folders`() {
+        var gallery = gallery(["nature/lake.jpg", "city/night.jpg"])
+        gallery.query = "night"
+        #expect(!gallery.isFoundElsewhere)
+        gallery.folder = "nature"
+        #expect(gallery.visible.isEmpty)
+        #expect(gallery.isFoundElsewhere)
+        gallery.query = "nothing"
+        #expect(!gallery.isFoundElsewhere)
+        gallery.query = "lake"
+        #expect(!gallery.isFoundElsewhere)
+    }
+
     @Test func `selects only an image that is shown`() {
         var gallery = gallery(["a/one.jpg", "a/two.jpg", "b/three.jpg"])
         let images = gallery.visible

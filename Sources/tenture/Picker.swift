@@ -12,6 +12,8 @@ private final class PickerModel {
     var gallery: Gallery
     /// Size of the panel and of its grid.
     let size: PickerSize
+    /// ID of the wallpaper already on the display, marked in the grid.
+    let current: Wallpaper.ID?
     /// Folder menu, or `nil` while it is closed.
     var menu: FolderMenu?
     /// Whether the controls are made of Liquid Glass.
@@ -43,9 +45,10 @@ private final class PickerModel {
     /// Closes the panel with the chosen file, or `nil` to cancel.
     @ObservationIgnored let finish: (URL?) -> Void
 
-    init(_ gallery: Gallery, size: PickerSize, isGlass: Bool, escClearsSearch: Bool,
+    init(_ gallery: Gallery, current: Wallpaper.ID?, size: PickerSize, isGlass: Bool, escClearsSearch: Bool,
          thumbnails: Thumbnails, finish: @escaping (URL?) -> Void) {
         self.gallery = gallery
+        self.current = current
         self.size = size
         self.isGlass = isGlass
         self.escClearsSearch = escClearsSearch
@@ -266,6 +269,8 @@ extension View {
 private struct Cell: View {
     let wallpaper: Wallpaper
     let isSelected: Bool
+    /// Whether it is already the wallpaper of the display.
+    let isCurrent: Bool
     /// Color of the name when the image is not selected.
     let nameColor: AnyShapeStyle
     /// Thumbnail, or `nil` while it loads.
@@ -280,6 +285,16 @@ private struct Cell: View {
                 }
             }
             .frame(width: Layout.cell.width, height: Layout.cell.height)
+            .overlay(alignment: .bottomTrailing) {
+                if isCurrent {
+                    // White on black stays readable on any image.
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.6))
+                        .font(.title3)
+                        .padding(7)
+                }
+            }
             .clipShape(.rect(cornerRadius: 10))
             .overlay {
                 RoundedRectangle(cornerRadius: 13)
@@ -298,6 +313,7 @@ private struct Cell: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(wallpaper.name)
+        .accessibilityValue(isCurrent ? "Current wallpaper" : "")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
@@ -460,6 +476,7 @@ private struct PickerView: View {
                                          count: model.size.columns), spacing: 0) {
                     ForEach(model.gallery.visible) { wallpaper in
                         Cell(wallpaper: wallpaper, isSelected: wallpaper == model.gallery.selection,
+                             isCurrent: wallpaper.id == model.current,
                              nameColor: model.secondaryColor, image: model.images[wallpaper.id])
                             .task { await model.load(wallpaper) }
                             // Unlike `onHover`, it also tells when the pointer moves again inside an image.
@@ -584,9 +601,11 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
     let isGlass = if #available(macOS 26, *) { style == .glass } else { false }
     let size = Layout.size(on: screen)
     let panel = PickerPanel(on: screen, size: size.panel)
+    let shown = current[target ?? screen.displayID]
     var choice: URL?
     let model = PickerModel(
-        Gallery(wallpapers, selected: current[target ?? screen.displayID], columns: size.columns),
+        Gallery(wallpapers, selected: shown, columns: size.columns),
+        current: shown,
         size: size,
         isGlass: isGlass,
         escClearsSearch: escClearsSearch,

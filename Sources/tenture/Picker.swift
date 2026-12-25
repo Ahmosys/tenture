@@ -776,8 +776,8 @@ private struct PickerView: View {
 
     /// Number of images, the main keys, then the button that opens every action.
     private var hints: some View {
-        HStack(spacing: 14) {
-            Text("\(model.gallery.visible.count) of \(model.gallery.total)   \(model.gallery.selection == nil ? "" : "·   ↩ Apply   ")·   esc \(model.escClears ? "Clear" : "Close")")
+        HStack(spacing: 10) {
+            Text("\(model.gallery.visible.count) of \(model.gallery.total)   \(model.gallery.selection == nil ? "" : "·   ↩ Apply   ")·   esc \(model.escClears ? "Clear" : "Close")   ·")
                 .monospacedDigit()
             actionButton
         }

@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.7.0](https://github.com/Ahmosys/tenture/compare/v0.6.0...v0.7.0) (2026-12-25)
+
+
+### Features
+
+* clear the search of the picker with a click, and undo in it ([f8c831a](https://github.com/Ahmosys/tenture/commit/f8c831ac11d25baf45487602587109483e52d781))
+* let the images fade below a glass footer in the picker ([f67e13b](https://github.com/Ahmosys/tenture/commit/f67e13b354de3f051711b70dc58bd45c21758841))
+* make the folder button of the picker look like a menu ([bc1e4dc](https://github.com/Ahmosys/tenture/commit/bc1e4dcddffdbc566cdbb1b614500e94baaa592d))
+* mark the current wallpaper in the picker ([51c50b4](https://github.com/Ahmosys/tenture/commit/51c50b474b2129b0de07903a4b3050c0be947fa1))
+* offer to search all folders when the picker finds nothing ([f11eded](https://github.com/Ahmosys/tenture/commit/f11edede663f1f07972654de8a0356d7f24e7dc1))
+* open the actions of the picker with ⌘K or a right click ([e7b9706](https://github.com/Ahmosys/tenture/commit/e7b9706e9421a53cd6f15886d87e86451acc35a0))
+* show the actions of the picker for the pointer ([5df0cc2](https://github.com/Ahmosys/tenture/commit/5df0cc2410d21213f08388625cbecb8c98087a74))
+* show the scroll bar of the picker under the pointer ([ccfddce](https://github.com/Ahmosys/tenture/commit/ccfddce804df9de662410702ae403292012a9f3a))
+
+
+### Bug Fixes
+
+* fit the picker on small screens ([5340236](https://github.com/Ahmosys/tenture/commit/534023668d4ca110b11bd6dcd06e9ea545e6c047))
+* follow Reduce Motion and show unreadable images in the picker ([317c9f4](https://github.com/Ahmosys/tenture/commit/317c9f4dc92c19f3bf36ff1dc095c535fd947e28))
+* give the small text of the picker more contrast ([8d7a87e](https://github.com/Ahmosys/tenture/commit/8d7a87ebd50dc90e4831d0136f6750571d5ba59e))
+* leave the text editing keys to the search of the picker ([8f65f90](https://github.com/Ahmosys/tenture/commit/8f65f9016710e165dacfc458a9e43f58856fccd6))
+* make the picker work with VoiceOver ([a82eb41](https://github.com/Ahmosys/tenture/commit/a82eb41e4b1e80561708debb4507751a8f86114b))
+
 ## [0.6.0](https://github.com/Ahmosys/tenture/compare/v0.5.0...v0.6.0) (2026-12-25)
 
 

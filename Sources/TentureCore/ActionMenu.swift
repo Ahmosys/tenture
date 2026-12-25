@@ -14,6 +14,18 @@ package enum PickerAction: CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Name of the SF Symbol shown before the title.
+    package var symbol: String {
+        switch self {
+        // Not a check mark, which tells that an item of a menu is on.
+        case .apply: "photo"
+        case .showInFinder: "folder"
+        case .random: "shuffle"
+        case .settings: "gearshape"
+        case .close: "xmark"
+        }
+    }
+
     /// Keys that do the same without the menu.
     package var keys: String {
         switch self {

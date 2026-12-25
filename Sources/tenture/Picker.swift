@@ -28,10 +28,8 @@ private final class PickerModel {
     var emptyMessage: String {
         "No results for “\(gallery.query)”" + (gallery.folder.map { " in “\($0)”" } ?? "")
     }
-    /// Color of the less important text. On glass, or faded by it, `secondary` is too faint.
-    var secondaryColor: AnyShapeStyle {
-        isGlass ? AnyShapeStyle(Color.primary.opacity(0.75)) : AnyShapeStyle(.secondary)
-    }
+    /// Color of the less important text. On the panel, `secondary` has less contrast than the 4.5:1 Apple asks for.
+    let secondaryColor = Color.primary.opacity(0.75)
     /// Thumbnails loaded so far, by wallpaper.
     private(set) var images = [Wallpaper.ID: CGImage]()
     /// Position of the pointer when the picker opened, a key was pressed or a folder was chosen. `nil` once it has moved.
@@ -302,7 +300,7 @@ private struct Cell: View {
     /// Whether it is already the wallpaper of the display.
     let isCurrent: Bool
     /// Color of the name when the image is not selected.
-    let nameColor: AnyShapeStyle
+    let nameColor: Color
     /// Thumbnail, or `nil` while it loads.
     let image: CGImage?
 
@@ -333,7 +331,7 @@ private struct Cell: View {
             }
             Text(wallpaper.name)
                 .font(.callout)
-                .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : nameColor)
+                .foregroundStyle(isSelected ? .primary : nameColor)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -361,7 +359,7 @@ private struct FolderMenuView: View {
                 .padding(.vertical, 10)
             Divider()
             if menu.visible.isEmpty {
-                Text("No folder found").foregroundStyle(.secondary).padding(12)
+                Text("No folder found").foregroundStyle(model.secondaryColor).padding(12)
             } else {
                 list
             }
@@ -465,7 +463,7 @@ private struct PickerView: View {
     private var header: some View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(model.secondaryColor)
                 TextField("Search by name or folder", text: $model.gallery.query)
                     .textFieldStyle(.plain)
                     .focused($focus, equals: .search)
@@ -483,7 +481,7 @@ private struct PickerView: View {
             HStack(spacing: 8) {
                 Image(systemName: "folder")
                 Text(model.gallery.folder ?? "All folders").lineLimit(1).truncationMode(.middle)
-                Text("⌘P").foregroundStyle(.secondary)
+                Text("⌘P").foregroundStyle(model.secondaryColor)
             }
             .font(.callout)
             .padding(.horizontal, model.isGlass ? 0 : 10)
@@ -574,7 +572,7 @@ private struct PickerView: View {
                 .monospacedDigit()
         }
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(model.secondaryColor)
         .padding(.horizontal, Layout.margin)
         .padding(.vertical, 12)
     }

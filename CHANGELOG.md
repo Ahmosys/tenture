@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Ahmosys/tenture/compare/v0.3.0...v0.4.0) (2026-12-25)
+
+
+### Features
+
+* filter the picker by folder ([5db3932](https://github.com/Ahmosys/tenture/commit/5db39326f54c4e0d8c9dbac13d20a76d115dfaea))
+
 ## [0.3.0](https://github.com/Ahmosys/tenture/compare/v0.2.0...v0.3.0) (2026-12-24)
 
 

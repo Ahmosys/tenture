@@ -40,6 +40,8 @@ private final class PickerModel {
     @ObservationIgnored private var stillPointer: CGPoint? = NSEvent.mouseLocation
     /// Whether the selection follows the pointer rather than the keyboard.
     var isPointing: Bool { stillPointer == nil }
+    /// Scroll view of the grid, whose scroll bar shows when the pointer moves.
+    @ObservationIgnored weak var scrollView: NSScrollView?
     /// Source of the images shown in the grid.
     @ObservationIgnored private let thumbnails: Thumbnails
     /// Closes the panel with the chosen file, or `nil` to cancel.
@@ -72,6 +74,16 @@ private final class PickerModel {
         stillPointer = NSEvent.mouseLocation
         gallery.folder = choice.folder
         menu = nil
+    }
+
+    /// Show the scroll bar of the grid for a moment, above the images.
+    ///
+    /// SwiftUI can remove the bar again when it updates the grid, so add it each time.
+    func showScroller() {
+        guard let scrollView else { return }
+        if scrollView.scrollerStyle != .overlay { scrollView.scrollerStyle = .overlay }
+        if !scrollView.hasVerticalScroller { scrollView.hasVerticalScroller = true }
+        scrollView.flashScrollers()
     }
 
     /// Search the whole library instead of one folder.
@@ -263,6 +275,24 @@ extension View {
             }
         }
     }
+}
+
+/// Finds the scroll view it is in, since SwiftUI cannot show a scroll bar on demand.
+private struct ScrollViewFinder: NSViewRepresentable {
+    let model: PickerModel
+
+    final class Finder: NSView {
+        weak var model: PickerModel?
+        override func viewDidMoveToWindow() { model?.scrollView = enclosingScrollView }
+    }
+
+    func makeNSView(context: Context) -> Finder {
+        let view = Finder()
+        view.model = model
+        return view
+    }
+
+    func updateNSView(_ view: Finder, context: Context) {}
 }
 
 /// One image of the grid, with its name.
@@ -488,9 +518,11 @@ private struct PickerView: View {
                 }
                 .padding(.horizontal, Layout.margin)
                 .padding(.vertical, Layout.margin - Layout.spacing / 2)
+                .background { ScrollViewFinder(model: model) }
             }
-            // An always-visible scroll bar would push the grid off center.
+            // The bar of the system takes space with some mice, and would push the grid off center.
             .scrollIndicators(.never)
+            .onContinuousHover { if case .active = $0, model.menu == nil { model.showScroller() } }
             .overlay {
                 if model.gallery.visible.isEmpty { emptyState }
             }

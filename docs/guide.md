@@ -61,6 +61,8 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 
 In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to clear the search, then to go back to the grid.
 
+The scroll bar shows while the pointer moves over the images.
+
 On a small screen, the picker shows fewer images at once. With VoiceOver, it says the name of each image or folder that you select with the keyboard.
 
 When a search finds nothing in the chosen folder but would in another one, Return or a click on **Search All Folders** shows the whole library.

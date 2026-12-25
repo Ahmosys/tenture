@@ -11,7 +11,7 @@ Tenture picks an image from a folder and reveals it on your screens with a trans
 - **Transitions**: `grow` (a circle opening from the pointer), `wipe`, `slide` and `fade`
 - **Random without repeats**: every image is shown once before any comes back
 - **History**: go back to earlier wallpapers, even after a restart
-- **Picker**: a searchable grid of thumbnails, driven from the keyboard
+- **Picker**: a searchable grid of thumbnails with a folder filter, driven from the keyboard
 - **Slideshow**: automatic changes, in random or alphabetical order, with pause and resume, together or for each screen
 - **Several screens**: the same image everywhere, or a different one on each
 - **Placement**: fill, fit or stretch, and the part of the image to keep

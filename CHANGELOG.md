@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/Ahmosys/tenture/compare/v0.7.0...v0.8.0) (2026-12-25)
+
+
+### Features
+
+* set the actions on the image apart in the picker ([8850a86](https://github.com/Ahmosys/tenture/commit/8850a86272998926a537142b44bdb8c403f51a0a))
+* show an icon for each action of the picker ([5d429bc](https://github.com/Ahmosys/tenture/commit/5d429bca7398076d407f5e44fcbe0e70065d2574))
+
 ## [0.7.0](https://github.com/Ahmosys/tenture/compare/v0.6.0...v0.7.0) (2026-12-25)
 
 

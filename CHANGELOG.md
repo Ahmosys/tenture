@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/Ahmosys/tenture/compare/v0.5.0...v0.6.0) (2026-12-25)
+
+
+### Features
+
+* add the usual Mac shortcuts to the picker ([5b9652e](https://github.com/Ahmosys/tenture/commit/5b9652ef92b131e18a72a94c6146403ca18cd100))
+* clear the search of the picker with Esc ([95426dc](https://github.com/Ahmosys/tenture/commit/95426dc74324f825d718aa7f6a4598e18f92e8a8))
+* select with the pointer in the picker ([8172e86](https://github.com/Ahmosys/tenture/commit/8172e86d01f4b694710ca571b0785ed0fadd237f))
+
+
+### Bug Fixes
+
+* accept the editing shortcuts in the search of the picker ([4a94b98](https://github.com/Ahmosys/tenture/commit/4a94b98c1d55bc7bb5d5f0f25380a3c5e9449c33))
+
 ## [0.5.0](https://github.com/Ahmosys/tenture/compare/v0.4.0...v0.5.0) (2026-12-25)
 
 

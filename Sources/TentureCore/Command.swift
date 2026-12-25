@@ -77,7 +77,7 @@ package enum Command: Equatable {
     case autostart
 
     /// Version of Tenture, for `--version`.
-    package static let versionNumber = "0.5.0" // x-release-please-version
+    package static let versionNumber = "0.6.0" // x-release-please-version
 
     /// Help text.
     package static let usage = """

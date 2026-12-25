@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Ahmosys/tenture/compare/v0.4.0...v0.5.0) (2026-12-25)
+
+
+### Features
+
+* add a Liquid Glass style to the picker ([53a1074](https://github.com/Ahmosys/tenture/commit/53a10745bfa64c585a06529d5cff9862f97cd8e4))
+
 ## [0.4.0](https://github.com/Ahmosys/tenture/compare/v0.3.0...v0.4.0) (2026-12-25)
 
 

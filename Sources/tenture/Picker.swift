@@ -69,10 +69,13 @@ private final class PickerModel {
     /// Load the thumbnail of a wallpaper that became visible.
     func load(_ wallpaper: Wallpaper) async {
         guard images[wallpaper.id] == nil else { return }
+        let start = ContinuousClock.now
         let image = await thumbnails.image(for: wallpaper.file)
         // Loading also gives nothing when the image left the screen before the end.
         if image == nil, Task.isCancelled { return }
-        images[wallpaper.id] = image
+        // Fade in only what people saw missing: the others would flicker as the grid scrolls.
+        let isLate = ContinuousClock.now - start > .milliseconds(100)
+        withAnimation(isLate ? .easeOut(duration: 0.15) : nil) { images[wallpaper.id] = image }
         if image == nil { unreadable.insert(wallpaper.id) }
     }
 

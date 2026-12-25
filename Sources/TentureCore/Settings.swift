@@ -44,6 +44,8 @@ package struct Settings: Codable {
     package var background: HexColor?
     /// Look of the picker. `nil` means `standard`.
     package var pickerStyle: PickerLook?
+    /// Whether Esc first clears the search of the picker, if there is one. `nil` means yes.
+    package var escClearsSearch: Bool?
     /// Command to run when a change starts. `nil` or an empty text means none.
     package var onChange: String?
     /// Displays with their own slideshow, by ID, name or part of a name.
@@ -71,6 +73,7 @@ package struct Settings: Codable {
         anchor = try values.decodeIfPresent(Anchor.self, forKey: .anchor)
         background = try values.decodeIfPresent(HexColor.self, forKey: .background)
         pickerStyle = try values.decodeIfPresent(PickerLook.self, forKey: .pickerStyle)
+        escClearsSearch = try values.decodeIfPresent(Bool.self, forKey: .escClearsSearch)
         onChange = try values.decodeIfPresent(String.self, forKey: .onChange)
         displays = try values.decodeIfPresent([String: DisplaySettings].self, forKey: .displays) ?? displays
     }

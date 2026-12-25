@@ -134,6 +134,7 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 | `anchor` | `"center"` | Part of the image that `fill` keeps |
 | `background` | `"#000000"` | Color of the bars with `fit` |
 | `pickerStyle` | `"standard"` | [Look of the picker](docs/guide.md#picker): `"standard"` or `"glass"` |
+| `escClearsSearch` | `true` | Esc clears the search of the picker before closing it |
 | `onChange` | `""` | [Command](docs/guide.md#a-command-at-each-change) to run at each change |
 | `displays` | `{}` | `directory`, `autoChange` and `sorting` of [a single screen](docs/guide.md#a-slideshow-for-each-screen) |
 

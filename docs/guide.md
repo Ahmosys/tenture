@@ -50,9 +50,12 @@ tenture set lake.jpg --display dell    # by name, or a part of it
 | ⌘P | Choose a folder to show, with its subfolders. The search then stays in this folder |
 | Arrows, or the pointer | Move the selection |
 | Return, or a click | Apply |
-| Esc, or a click elsewhere | Close |
+| Esc | Clear the search, or close when it is empty |
+| A click elsewhere | Close |
 
-In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to go back to the grid.
+In the folder menu, type to search, use the arrows and Return or the pointer to choose, and Esc to clear the search, then to go back to the grid.
+
+With `"escClearsSearch": false`, Esc always closes, even with a search.
 
 With `"pickerStyle": "glass"`, the search, the folder button and its menu are made of Liquid Glass, and the images scroll below them. It needs macOS 26: earlier versions keep the standard look.
 

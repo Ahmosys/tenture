@@ -53,6 +53,9 @@
   // Look of the picker: "standard" for a blurred background, or "glass" for Liquid Glass, which needs macOS 26.
   "pickerStyle": "standard",
 
+  // Esc in the picker: true to clear the search first, if there is one, false to always close.
+  "escClearsSearch": true,
+
   // Command to run at each change, such as a script that adapts the colors of your terminal. "" for none.
   // It finds the path of the image in $TENTURE_WALLPAPER.
   "onChange": "",

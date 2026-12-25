@@ -86,8 +86,13 @@ private final class PickerModel {
     /// Handle a key. Returns `false` for the keys that belong to the search field.
     func handle(_ event: NSEvent) -> Bool {
         stillPointer = NSEvent.mouseLocation
+        // While an input method composes text, such as Japanese, every key is for it: Return accepts the text.
+        if let field = event.window?.firstResponder as? NSTextView, field.hasMarkedText() { return false }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if modifiers == .command, handleCommand(event) { return true }
+        // With a modifier, the other arrows move the cursor in the text or select it.
+        let arrows: [NSEvent.SpecialKey] = [.leftArrow, .rightArrow, .upArrow, .downArrow]
+        if !modifiers.isEmpty, let key = event.specialKey, arrows.contains(key) { return false }
         return menu == nil ? handleInGrid(event) : handleInMenu(event)
     }
 

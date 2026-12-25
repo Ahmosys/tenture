@@ -952,7 +952,13 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
         MainActor.assumeIsolated { model.finish(nil) }
     }
     let undo = observeUndo(in: panel, model)
+    // Only the look is late: the panel has the keyboard from the start. It closes at once, to show the new wallpaper.
+    panel.alphaValue = 0
     panel.makeKeyAndOrderFront(nil)
+    NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0.1
+        panel.animator().alphaValue = 1
+    }
     NSApplication.shared.runModal(for: panel)
     // Stop observing first: closing the panel also takes the keyboard away from it.
     NotificationCenter.default.removeObserver(focus)

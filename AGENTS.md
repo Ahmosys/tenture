@@ -30,4 +30,7 @@ Its windows still cover the desktop while it runs. Native mode changes the real 
 - Measure speed and memory before and after a change to the resident or to image decoding.
 - Update the documentation in the same commit. Commands and settings go in `README.md`, behavior in `docs/guide.md`, internals in `docs/how-it-works.md`. A new setting also goes in `config.example.jsonc` and `config.schema.json`.
 - The type of a commit decides the next version: see `CONTRIBUTING.md`. release-please writes the version number and `CHANGELOG.md`: do not edit them.
-- English everywhere. Conventional Commits, one logical change each. Commit and push only when asked.
+- English everywhere. Conventional Commits, one logical change each.
+- When a change you were asked for is finished and `verify` (`.agents/skills/verify`) passes: commit it on a branch, push, open the pull request and fix its CI until it is green, without asking. The user merges: never push to `main`.
+- When the user says it is merged: update `main`, delete the branch, then start the next step of the agreed plan.
+- Ask only for a product choice, a deletion, a new dependency, or anything that touches the user's running Tenture or real wallpaper. The release pull request of release-please is also merged by the user.

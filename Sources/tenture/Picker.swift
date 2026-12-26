@@ -863,6 +863,11 @@ private struct PickerView: View {
 /// The app in front stays active, so it gets the keyboard back when the panel closes.
 private final class PickerPanel: NSPanel {
     override var canBecomeKey: Bool { true }
+    /// Always above the other apps. macOS lowers a panel that is no longer modal, which would hide the end of its closing.
+    override var level: NSWindow.Level {
+        get { super.level }
+        set { super.level = .modalPanel }
+    }
 
     init(on screen: NSScreen, size: CGSize) {
         let area = screen.visibleFrame
@@ -883,22 +888,51 @@ private final class PickerPanel: NSPanel {
         // Draw the content first: it would take the start of the animation.
         displayIfNeeded()
         CATransaction.flush()
+        fade(to: 1, duration: 0.15)
+        // Slow enough at the start to be seen while the panel is still fading in.
+        scale(from: smaller, to: CATransform3DIdentity, duration: 0.3)
+    }
+
+    /// Do the opposite, faster, and return once the panel is gone. It can start before the end of the opening.
+    func animateClosing() {
+        let duration = 0.12
+        ignoresMouseEvents = true
+        fade(to: 0, duration: duration)
+        scale(from: contentView?.layer?.presentation()?.transform ?? CATransform3DIdentity, to: smaller,
+              duration: duration)
+        let end = Date(timeIntervalSinceNow: duration)
+        while end.timeIntervalSinceNow > 0, RunLoop.main.run(mode: .default, before: end) {}
+        orderOut(nil)
+    }
+
+    private func fade(to alpha: CGFloat, duration: TimeInterval) {
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.15
+            context.duration = duration
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animator().alphaValue = 1
+            animator().alphaValue = alpha
         }
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let layer = contentView?.layer else { return }
-        // Scale from the center, wherever the layer has its anchor.
+    }
+
+    private func scale(from start: CATransform3D, to end: CATransform3D, duration: TimeInterval) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let animation = CABasicAnimation(keyPath: "transform")
+        animation.fromValue = start
+        animation.toValue = end
+        animation.duration = duration
+        animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.61, 0.36, 1)
+        // Without this, the panel would be back at its full size just before it goes away.
+        animation.fillMode = .forwards
+        animation.isRemovedOnCompletion = CATransform3DIsIdentity(end)
+        contentView?.layer?.add(animation, forKey: "scale")
+    }
+
+    /// Size of the panel before it opens and after it closes, scaled from its center.
+    private var smaller: CATransform3D {
+        guard let layer = contentView?.layer else { return CATransform3DIdentity }
         let center = CGPoint(x: layer.bounds.width * (0.5 - layer.anchorPoint.x),
                              y: layer.bounds.height * (0.5 - layer.anchorPoint.y))
-        let start = CATransform3DMakeTranslation(center.x, center.y, 0)
-        let growth = CABasicAnimation(keyPath: "transform")
-        growth.fromValue = CATransform3DTranslate(CATransform3DScale(start, 0.96, 0.96, 1), -center.x, -center.y, 0)
-        growth.duration = 0.3
-        // Slow enough at the start to be seen while the panel is still fading in.
-        growth.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.61, 0.36, 1)
-        layer.add(growth, forKey: "opening")
+        let scaled = CATransform3DScale(CATransform3DMakeTranslation(center.x, center.y, 0), 0.96, 0.96, 1)
+        return CATransform3DTranslate(scaled, -center.x, -center.y, 0)
     }
 }
 
@@ -975,7 +1009,7 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
         MainActor.assumeIsolated { model.finish(nil) }
     }
     let undo = observeUndo(in: panel, model)
-    // Only the look is late: the panel has the keyboard from the start. It closes at once, to show the new wallpaper.
+    // Only the look is late: the panel has the keyboard from the start.
     panel.alphaValue = 0
     panel.makeKeyAndOrderFront(nil)
     panel.animateOpening()
@@ -984,6 +1018,6 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
     NotificationCenter.default.removeObserver(focus)
     undo.forEach(NotificationCenter.default.removeObserver)
     for monitor in [keys, clicks] { if let monitor { NSEvent.removeMonitor(monitor) } }
-    panel.orderOut(nil)
+    panel.animateClosing()
     return choice
 }

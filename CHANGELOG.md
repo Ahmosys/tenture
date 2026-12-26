@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/Ahmosys/tenture/compare/v0.9.0...v0.10.0) (2026-12-26)
+
+
+### Features
+
+* make the picker grow slightly as it opens ([dde1ef1](https://github.com/Ahmosys/tenture/commit/dde1ef1833fdc2d5299134a30685051163357c1b))
+* make the picker shrink and fade out as it closes ([4137518](https://github.com/Ahmosys/tenture/commit/4137518e22d9f589657cad19e9ee41d957d336e5))
+
 ## [0.9.0](https://github.com/Ahmosys/tenture/compare/v0.8.0...v0.9.0) (2026-12-25)
 
 

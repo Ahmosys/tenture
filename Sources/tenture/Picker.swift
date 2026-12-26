@@ -877,6 +877,29 @@ private final class PickerPanel: NSPanel {
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     }
+
+    /// Fade in while growing slightly, without a bounce. With Reduce Motion, it only fades.
+    func animateOpening() {
+        // Draw the content first: it would take the start of the animation.
+        displayIfNeeded()
+        CATransaction.flush()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.15
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            animator().alphaValue = 1
+        }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let layer = contentView?.layer else { return }
+        // Scale from the center, wherever the layer has its anchor.
+        let center = CGPoint(x: layer.bounds.width * (0.5 - layer.anchorPoint.x),
+                             y: layer.bounds.height * (0.5 - layer.anchorPoint.y))
+        let start = CATransform3DMakeTranslation(center.x, center.y, 0)
+        let growth = CABasicAnimation(keyPath: "transform")
+        growth.fromValue = CATransform3DTranslate(CATransform3DScale(start, 0.96, 0.96, 1), -center.x, -center.y, 0)
+        growth.duration = 0.3
+        // Slow enough at the start to be seen while the panel is still fading in.
+        growth.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.61, 0.36, 1)
+        layer.add(growth, forKey: "opening")
+    }
 }
 
 /// Create the menu that gives text fields their editing shortcuts, such as ⌘A.
@@ -955,10 +978,7 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
     // Only the look is late: the panel has the keyboard from the start. It closes at once, to show the new wallpaper.
     panel.alphaValue = 0
     panel.makeKeyAndOrderFront(nil)
-    NSAnimationContext.runAnimationGroup { context in
-        context.duration = 0.1
-        panel.animator().alphaValue = 1
-    }
+    panel.animateOpening()
     NSApplication.shared.runModal(for: panel)
     // Stop observing first: closing the panel also takes the keyboard away from it.
     NotificationCenter.default.removeObserver(focus)

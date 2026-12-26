@@ -32,5 +32,6 @@ Its windows still cover the desktop while it runs. Native mode changes the real 
 - The type of a commit decides the next version: see `CONTRIBUTING.md`. release-please writes the version number and `CHANGELOG.md`: do not edit them.
 - English everywhere. Conventional Commits, one logical change each.
 - When a change you were asked for is finished and `verify` (`.agents/skills/verify`) passes: commit it on a branch, push, open the pull request and fix its CI until it is green, without asking. The user merges: never push to `main`.
+- When you hand over a pull request that changes code, offer to run `/code-review medium` on it, and say whether you think it is worth it. Run it only if the user says yes: then fix the real bugs it finds, push them to the same pull request and say there what it found. Do not offer it for documentation only.
 - When the user says it is merged: update `main`, delete the branch, then start the next step of the agreed plan.
 - Ask only for a product choice, a deletion, a new dependency, or anything that touches the user's running Tenture or real wallpaper. The release pull request of release-please is also merged by the user.

@@ -162,13 +162,14 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     case .previous:
         if let target {
             guard let path = history.back(from: current, on: target.id) else { throw TentureError.noEarlierWallpaper }
-            destinations = [target.id: path]
+            images.restore([target.id: path], groups: groups)
         } else {
             guard let last = history.back(from: current, displays: desktop.displays.map(\.id))
             else { throw TentureError.noEarlierWallpaper }
             // Displays that already show their earlier wallpaper have nothing to animate.
-            destinations = last.filter { current[$0.key] != $0.value }
+            images.restore(last.filter { current[$0.key] != $0.value }, groups: groups)
         }
+        destinations = images.destinations
     case .random(let collection?):
         // A folder of the library, for all the displays together.
         let group = DisplayGroup(shared: desktop.displays, settings: settings)
@@ -216,14 +217,22 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
         return
     }
     if let resident {
+        images.prepareReturn(history, groups: groups)
         let decoded = try Set(destinations.values).map { path in
             if let early, early.path == path { return early }
             let displays = displays(showing: path)
             return try images.take(path, for: displays) ?? DecodedImage(path, filling: pixelSize(displays))
         }
-        // The animation leaves this process idle for long enough to decode the next images.
+        // The animation leaves this process idle for long enough to decode the images of the later changes.
         let preparation = DispatchGroup()
-        for work in images.preparations { DispatchQueue.global(qos: .userInitiated).async(group: preparation) { work.run() } }
+        for work in images.preparations {
+            preparation.enter()
+            // Started right away, it would slow down the start of the animation.
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.1) {
+                work.run()
+                preparation.leave()
+            }
+        }
         runCommand()
         try resident.render(request, images: decoded)
         try finish()

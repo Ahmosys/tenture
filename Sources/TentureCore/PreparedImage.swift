@@ -18,7 +18,7 @@ struct FileVersion: Codable, Equatable {
     }
 }
 
-/// The next wallpaper of a group, chosen and decoded in advance.
+/// A wallpaper of a group decoded in advance, for the next change or to go back.
 ///
 /// Decoding is the slowest part of a change. It runs during the animation of the previous one, and the
 /// pixels wait on disk so that they use no memory in between.
@@ -29,6 +29,8 @@ package struct PreparedImage {
         case next = "next-wallpaper"
         /// Shown now. It was `next`, and moved so that the resident can read it while another one is prepared.
         case shown = "shown-wallpaper"
+        /// Shown by `previous`.
+        case previous = "previous-wallpaper"
     }
 
     /// JSON part of the file. Raw pixels follow it.
@@ -43,6 +45,8 @@ package struct PreparedImage {
     package let image: DecodedImage
     /// Place of the pixels.
     private let place: PixelFile
+    /// File it was loaded from.
+    var file: URL { URL(fileURLWithPath: place.path) }
 
     /// Load the prepared image, or return `nil` when it is missing, damaged or outdated.
     ///
@@ -51,9 +55,18 @@ package struct PreparedImage {
     ///   - collection: Collection, folder or order of the current request.
     ///   - size: Area to fill: the largest display of the group, so that the image suits any of them.
     package init?(from file: URL, collection: String?, filling size: CGSize) {
+        self.init(from: file, filling: size) { $0.collection == collection }
+    }
+
+    /// Load the prepared image if it is this one, wherever it was chosen from.
+    init?(from file: URL, of path: String, filling size: CGSize) {
+        self.init(from: file, filling: size) { $0.frame.path == path }
+    }
+
+    private init?(from file: URL, filling size: CGSize, where isExpected: (Header) -> Bool) {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe),
               let (header, pixels) = try? data.withUnsafeBytes({ try Packed.split($0, as: Header.self) }),
-              header.collection == collection, header.size == size, pixels.count == header.frame.byteCount,
+              isExpected(header), header.size == size, pixels.count == header.frame.byteCount,
               header.version == FileVersion(of: header.frame.path) else { return nil }
         image = DecodedImage(frame: header.frame, pixels: data[pixels])
         place = PixelFile(path: file.path, offset: pixels.lowerBound)

@@ -46,22 +46,38 @@ struct Frame: Codable, Equatable {
     }
 }
 
+/// Place of decoded pixels in a file of the cache. They go up to its end.
+struct PixelFile: Codable, Equatable {
+    let path: String
+    /// Position of the first pixel.
+    let offset: Int
+}
+
 /// An image decoded to packed BGRA rows.
-package struct DecodedImage {
+package struct DecodedImage: Sendable {
     let frame: Frame
     let pixels: Data
+    /// File that holds the same pixels, for the resident to read them itself. It must stay until the change.
+    let file: PixelFile?
 
     /// Image file.
     package var path: String { frame.path }
 
+    /// Whether the file of the pixels was deleted, as anyone can do with a cache.
+    package var hasLostFile: Bool { file.map { access($0.path, R_OK) != 0 } ?? false }
+    /// The same image, sent with its pixels.
+    package var withoutFile: DecodedImage { DecodedImage(frame: frame, pixels: pixels) }
+
     /// Reuse pixels that are already decoded.
-    init(frame: Frame, pixels: Data) {
+    init(frame: Frame, pixels: Data, file: PixelFile? = nil) {
         self.frame = frame
         self.pixels = pixels
+        self.file = file
     }
 
     /// Decode a file at the smallest size that still fills `size`.
     package init(_ path: String, filling size: CGSize) throws(TentureError) {
+        if let fast = FastJPEG.decode(path, filling: size) { self = fast; return }
         try self.init(decodeImage(path, filling: size, cache: false), path: path)
     }
 
@@ -115,12 +131,14 @@ enum Packed {
 /// Message carrying decoded images from the CLI to the resident.
 ///
 /// The short-lived CLI decodes the images, so ImageIO caches never stay in the resident. The pixels follow
-/// the header, once per unique wallpaper.
+/// the header, once per unique wallpaper, except those the resident can read from a file.
 package enum FramePayload {
     /// JSON part of the message.
     private struct Header: Codable {
         let request: RenderRequest
         let frames: [Frame]
+        /// File of the pixels of each frame. `nil` when they are in the message.
+        let files: [PixelFile?]
     }
 
     /// Largest message accepted, 512 MB.
@@ -131,7 +149,8 @@ package enum FramePayload {
     /// - Parameter images: One decoded image per unique path of the request.
     package static func encode(_ request: RenderRequest, images: [DecodedImage]) throws -> Data {
         guard images.reduce(0, { $0 + $1.pixels.count }) <= maxBytes else { throw TentureError.frameTooLarge }
-        return try Packed.join(Header(request: request, frames: images.map(\.frame)), images.map(\.pixels))
+        return try Packed.join(Header(request: request, frames: images.map(\.frame), files: images.map(\.file)),
+                               images.filter { $0.file == nil }.map(\.pixels))
     }
 
     /// Validate a message and copy its images to graphics memory.
@@ -150,35 +169,66 @@ package enum FramePayload {
         _ = try validDuration(request.seconds)
         guard !request.paths.isEmpty, displays.isSuperset(of: request.paths.keys)
         else { throw TentureError.invalidFrame("displays changed") }
-        guard header.frames.count <= displays.count,
+        guard header.frames.count <= displays.count, header.files.count == header.frames.count,
               Set(header.frames.map(\.path)) == Set(request.paths.values)
         else { throw TentureError.invalidFrame("images do not match the request") }
 
         var offset = pixels.lowerBound
         var surfaces = [String: IOSurface]()
-        for frame in header.frames {
+        for (frame, file) in zip(header.frames, header.files) {
             guard (1...32768).contains(frame.width), (1...32768).contains(frame.height),
-                  frame.byteCount <= bytes.count - offset, surfaces[frame.path] == nil
+                  frame.byteCount <= maxBytes, surfaces[frame.path] == nil
             else { throw TentureError.invalidFrame("bad image size") }
-            surfaces[frame.path] = try surface(frame, pixels: bytes[offset..<offset + frame.byteCount])
-            offset += frame.byteCount
+            if let file {
+                surfaces[frame.path] = try surface(frame, file: file)
+            } else {
+                guard frame.byteCount <= bytes.count - offset else { throw TentureError.invalidFrame("bad image size") }
+                let pixels = UnsafeRawBufferPointer(rebasing: bytes[offset..<offset + frame.byteCount])
+                surfaces[frame.path] = try surface(frame) { $0.copyMemory(from: UnsafeRawBufferPointer(rebasing: pixels[$1..<$1 + $0.count])) }
+                offset += frame.byteCount
+            }
         }
         guard offset == bytes.count else { throw TentureError.invalidFrame("trailing data") }
         return (request, surfaces)
     }
 
-    /// Copy the pixels of one image to a new surface, row by row, with its color profile.
-    private static func surface(_ frame: Frame, pixels: Slice<UnsafeRawBufferPointer>) throws -> IOSurface {
+    /// Read the pixels of one image from a file straight to a new surface: they never enter the memory of the process.
+    private static func surface(_ frame: Frame, file: PixelFile) throws -> IOSurface {
+        let failure = TentureError.invalidFrame("unreadable pixels")
+        let fd = open(file.path, O_RDONLY | O_CLOEXEC)
+        guard fd >= 0 else { throw failure }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, file.offset >= 0,
+              file.offset == Int(info.st_size) - frame.byteCount else { throw failure }
+        return try surface(frame) { target, start in
+            var done = 0
+            while done < target.count {
+                let count = pread(fd, target.baseAddress! + done, target.count - done, off_t(file.offset + start + done))
+                if count < 0 && errno == EINTR { continue }
+                guard count > 0 else { throw failure }
+                done += count
+            }
+        }
+    }
+
+    /// Create a surface with the color profile of an image, and fill it.
+    ///
+    /// - Parameter fill: Writes packed pixels to a buffer, from a position in the image. It is called once, or for
+    ///   each row when those of the surface have padding.
+    private static func surface(_ frame: Frame, fill: (UnsafeMutableRawBufferPointer, Int) throws -> Void) throws -> IOSurface {
         guard let surface = IOSurface(properties: [
             .width: frame.width, .height: frame.height,
             .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA,
         ]), surface.lock(options: [], seed: nil) == 0 else { throw TentureError.invalidFrame("no graphics memory") }
         defer { surface.unlock(options: [], seed: nil) }
-        let target = UnsafeMutableRawBufferPointer(start: surface.baseAddress, count: surface.allocationSize)
-        for row in 0..<frame.height {
-            let source = pixels.startIndex + row * frame.rowBytes
-            let destination = row * surface.bytesPerRow
-            target[destination..<destination + frame.rowBytes].copyBytes(from: pixels[source..<source + frame.rowBytes])
+        if surface.bytesPerRow == frame.rowBytes {
+            try fill(UnsafeMutableRawBufferPointer(start: surface.baseAddress, count: frame.byteCount), 0)
+        } else {
+            for row in 0..<frame.height {
+                let target = surface.baseAddress + row * surface.bytesPerRow
+                try fill(UnsafeMutableRawBufferPointer(start: target, count: frame.rowBytes), row * frame.rowBytes)
+            }
         }
         if let properties = frame.colorSpace.copyPropertyList() {
             IOSurfaceSetValue(surface, kIOSurfaceColorSpace, properties)

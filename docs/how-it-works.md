@@ -18,7 +18,7 @@ sequenceDiagram
     par Animation
         R->>R: Animate the screens to change
     and Preparation
-        C->>C: Decode the next image to disk
+        C->>C: Decode the next image to disk, and the previous one if needed
     end
     R-->>C: Done
     C->>C: Save the history, exit
@@ -28,8 +28,8 @@ sequenceDiagram
 1. **Lock.** Changes run one at a time. While one runs, only the latest waiting request is kept.
 2. **Start.** If `mode` is `resident` and the resident is not running, the command starts it. If it runs another version, the command replaces it.
 3. **Choice.** The settings, the history and the current wallpapers decide the image.
-4. **Pixels.** `random` and `next` usually find their image already decoded on disk. Other changes decode it now.
-5. **Animation.** The resident copies the pixels to graphics memory once, shared by the screens that show the image, and animates them together.
+4. **Pixels.** `random`, `next` and `previous` usually find their image already decoded on disk: the next one was prepared during the last change, and the one that leaves the screen stays there for `previous`. The picker decodes the image that stays selected, before you confirm. Other changes decode it now.
+5. **Animation.** The resident copies the pixels to graphics memory once, straight from the disk for a prepared image, shared by the screens that show the image, and animates them together.
 
 With `--display`, only the pixels of that screen are sent, and only that screen is animated.
 
@@ -49,11 +49,13 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `Settings`, `JSONText` | Read the settings, and edit one key without losing the comments |
 | `SettingsCheck` | Explains the mistakes in the settings |
 | `History` | Earlier wallpapers, dates of the last changes, and random draws without repeats |
-| `NextImages` | Images of `random` and `next` for each group, and those to prepare |
+| `NextImages` | Images of `random`, `next` and `previous` for each group, and those to prepare |
 | `Slideshow` | Order, interval, clocks and pauses of the automatic changes |
 | `Displays` | Description of a screen, choice of `--display`, and groups of screens |
 | `Layout` | Placement of an image on a screen |
-| `Images`, `PreparedImage`, `Thumbnails` | Decode images, and keep the next one and the thumbnails on disk |
+| `Images`, `PreparedImage`, `Thumbnails` | Decode images, and keep the next one, the previous one and the thumbnails on disk |
+| `JPEG` | Decode large JPEG files with VideoToolbox. ImageIO decodes the other images |
+| `EarlyDecoder` | Decodes the image selected in the picker before the user confirms |
 | `Frames` | Format of the pixels sent to the resident |
 | `ChangeQueue` | Lock between processes |
 | `ChangeCommand` | Runs `onChange`, and starts programs that outlive the command |
@@ -79,7 +81,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 |---|---|
 | `~/.config/tenture/config.json` | Settings |
 | `~/Library/Application Support/Tenture` | Histories, locks, a copy of the last valid settings, and the output of `onChange` |
-| `~/Library/Caches/Tenture` | Thumbnails, and the next image of each group (usually 20 to 80 MB each). Safe to delete |
+| `~/Library/Caches/Tenture` | Thumbnails, and up to three images per group: the next one, the one shown and the previous one (usually 20 to 80 MB each). Safe to delete |
 | `~/Library/LaunchAgents/local.tenture.login.plist` | Agent of `tenture login on` |
 
 ## Rules to keep
@@ -132,17 +134,18 @@ tenture start
 
 This animates the desktop for about two minutes, with generated images and its own settings. Do not change the wallpaper while it runs. To compare with another version, build it in a separate `git worktree` and pass the path of its executable to the script.
 
-Medians on an M3 Pro with macOS 27.3 and two displays (4448x2502 and 3024x1964), on 21 December 2026, at `203e506`:
+Medians on an M3 Pro with macOS 27.3 and two displays (4448x2502 and 3024x1964), on 27 December 2026, at `888c82f`:
 
 | Measure | Result |
 |---|---|
-| `random`, next image prepared | 58 ms |
-| `random`, nothing prepared | 129 ms |
-| `set`, 4K JPEG | 131 ms |
-| `set`, 4K PNG | 124 ms |
-| `set`, 24 MP JPEG | 253 ms |
-| `current` | 7 ms |
-| Resident memory after a change | 42 MB |
+| `random`, next image prepared | 49 ms |
+| `random`, nothing prepared | 149 ms |
+| `previous` | 43 ms |
+| `set`, 4K JPEG | 151 ms |
+| `set`, 4K PNG | 136 ms |
+| `set`, 24 MP JPEG | 208 ms |
+| `current` | 6 ms |
+| Resident memory after a change | 74 MB |
 | Resident CPU when idle | 0.00 % |
 
-The times cover the whole command, without the animation. They move by up to about 20 % between two runs, so repeat them before you draw a conclusion.
+The times cover the whole command, without the animation. They move by up to about 20 % between two runs, so repeat them before you draw a conclusion. The memory varies more: it was 42 or 74 MB in different runs of the same build.

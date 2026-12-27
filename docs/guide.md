@@ -119,7 +119,7 @@ By default, the slideshow gives the same image to all screens. List a screen in 
 - **Interval**: `tenture auto 30m` and `tenture auto off` change the general one only. A screen with its own `autoChange` keeps it.
 - **Check**: `tenture auto` shows the slideshow of each screen, and the names that match none.
 
-Two different images use more memory than a shared one, and each listed screen keeps its next image on disk.
+Two different images use more memory than a shared one, and each listed screen keeps its own decoded images on disk.
 
 ## A command at each change
 

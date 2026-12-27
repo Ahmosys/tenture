@@ -42,10 +42,14 @@ struct PreparedImageTests {
         for group in settings.groups(of: displays) {
             try Data().write(to: PreparedImage.file(for: group, in: directory))
         }
-        for name in ["next-wallpaper", "thumbnails"] { try Data().write(to: directory.appendingPathComponent(name)) }
+        for name in ["next-wallpaper", "shown-wallpaper-1", "shown-wallpaper-2", "thumbnails"] { try Data().write(to: directory.appendingPathComponent(name)) }
         settings.displays["1"] = nil
         PreparedImage.removeUnused(keeping: settings.groups(of: displays), in: directory)
         #expect(try Set(FileManager.default.contentsOfDirectory(atPath: directory.path))
-            == ["next-wallpaper", "next-wallpaper-2", "thumbnails"])
+            == ["next-wallpaper", "next-wallpaper-2", "shown-wallpaper-2", "thumbnails"])
+        settings.displays["1"] = DisplaySettings()
+        PreparedImage.removeUnused(keeping: settings.groups(of: displays), in: directory)
+        #expect(try Set(FileManager.default.contentsOfDirectory(atPath: directory.path))
+            == ["next-wallpaper-2", "shown-wallpaper-2", "thumbnails"])
     }
 }

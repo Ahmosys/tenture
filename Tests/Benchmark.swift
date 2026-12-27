@@ -170,6 +170,7 @@ report("`random`, nothing prepared", (0..<10).map { _ in
     try? FileManager.default.removeItem(at: prepared)
     return change("random")
 }, "ms")
+report("`previous`", (0..<10).map { _ in change("previous") }, "ms")
 for (name, file, _, _, _) in formats {
     report("`set`, \(name)", (0..<10).map { change("set", library.appendingPathComponent("formats/\($0 % 2)-\(file)").path) }, "ms")
 }

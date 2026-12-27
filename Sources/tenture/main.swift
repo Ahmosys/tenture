@@ -107,17 +107,21 @@ func desktopState(_ resident: ResidentClient?) throws -> DesktopState {
 /// Let the user choose an image of the library. Returns `nil` when they cancel, or when a picker is already open.
 ///
 /// - Parameter display: Display to change. It is found before the panel opens, since choosing moves the pointer.
-func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws -> URL? {
-    let wallpapers = settings.images().map { Wallpaper($0, in: settings.root) }
+/// - Returns: The image, with what decoded it during the choice.
+func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws -> (file: URL, decoder: EarlyDecoder?)? {
+    let wallpapers = Wallpaper.all(settings.images(), in: settings.root)
     guard !wallpapers.isEmpty else { throw TentureError.noImages(directory: settings.root.path) }
-    let desktop = try desktopState(ResidentClient())
-    let target = try display?.display(in: desktop.displays, cursor: desktop.cursor).id
+    let resident = ResidentClient(), desktop = try desktopState(resident)
+    let chosen = try display?.display(in: desktop.displays, cursor: desktop.cursor), target = chosen?.id
     display = target.map(DisplayChoice.named)
-    return try ChangeQueue.withPickerLock(in: Files.storage) {
+    let usesPixels = resident != nil && settings.mode != .native
+    let decoder = usesPixels ? EarlyDecoder(filling: pixelSize(chosen.map { [$0] } ?? desktop.displays)) : nil
+    let file = try ChangeQueue.withPickerLock(in: Files.storage) {
         try pickWallpaper(wallpapers, current: desktop.paths, target: target,
                           style: settings.pickerStyle ?? .standard,
-                          escClearsSearch: settings.escClearsSearch ?? true)
+                          escClearsSearch: settings.escClearsSearch ?? true, decoder: decoder)
     } ?? nil
+    return file.map { ($0, decoder) }
 }
 
 /// Choose the next wallpaper and show it with the active mode.
@@ -129,7 +133,9 @@ func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws ->
 ///   - options: Command-line values, which win over the settings.
 ///   - settings: Settings loaded from `Files.config`.
 ///   - ids: Displays to change when `options` names none. `nil` changes them all.
-func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings, only ids: Set<String>? = nil) throws {
+///   - decoder: Decoder of the picker, which can have the pixels of the image to set.
+func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings, only ids: Set<String>? = nil,
+            decoder: EarlyDecoder? = nil) throws {
     let seconds = try validDuration(options.duration ?? settings.duration)
     let effect = (options.transition ?? settings.transition).resolved()
 
@@ -156,13 +162,14 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     case .previous:
         if let target {
             guard let path = history.back(from: current, on: target.id) else { throw TentureError.noEarlierWallpaper }
-            destinations = [target.id: path]
+            images.restore([target.id: path], groups: groups)
         } else {
             guard let last = history.back(from: current, displays: desktop.displays.map(\.id))
             else { throw TentureError.noEarlierWallpaper }
             // Displays that already show their earlier wallpaper have nothing to animate.
-            destinations = last.filter { current[$0.key] != $0.value }
+            images.restore(last.filter { current[$0.key] != $0.value }, groups: groups)
         }
+        destinations = images.destinations
     case .random(let collection?):
         // A folder of the library, for all the displays together.
         let group = DisplayGroup(shared: desktop.displays, settings: settings)
@@ -210,13 +217,21 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
         return
     }
     if let resident {
+        images.prepareReturn(history, groups: groups)
         let decoded = try Set(destinations.values).map { path in
-            let displays = displays(showing: path)
-            return try images.image(path, for: displays) ?? DecodedImage(path, filling: pixelSize(displays))
+            let displays = displays(showing: path), size = pixelSize(displays)
+            return try images.take(path, for: displays) ?? decoder?.image(path, filling: size) ?? DecodedImage(path, filling: size)
         }
-        // The animation leaves this process idle for long enough to decode the next images.
+        // The animation leaves this process idle for long enough to decode the images of the later changes.
         let preparation = DispatchGroup()
-        for work in images.preparations { DispatchQueue.global(qos: .userInitiated).async(group: preparation) { work.run() } }
+        for work in images.preparations {
+            preparation.enter()
+            // Started right away, it would slow down the start of the animation.
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.1) {
+                work.run()
+                preparation.leave()
+            }
+        }
         runCommand()
         try resident.render(request, images: decoded)
         try finish()
@@ -370,10 +385,12 @@ func run(_ command: Command) throws {
         runApp { try await preview(settings, seconds: seconds) }
     case .change(var selection, var options):
         let settings = try loadSettings()
+        var decoder: EarlyDecoder?
         if selection == .pick {
             connectApp()
-            guard let file = try pickFile(settings, for: &options.display) else { return }
-            selection = .set(file)
+            guard let choice = try pickFile(settings, for: &options.display) else { return }
+            selection = .set(choice.file)
+            decoder = choice.decoder
         }
         if options.dryRun {
             try change(selection, options, settings: settings)
@@ -381,7 +398,7 @@ func run(_ command: Command) throws {
             // A newer request replacing this one is a normal outcome.
             _ = try ChangeQueue.withLatestRequest(in: Files.storage) {
                 try Files.loginItem.update(enabled: settings.launchAtLogin == true, executable: executablePath())
-                try change(selection, options, settings: settings)
+                try change(selection, options, settings: settings, decoder: decoder)
             }
         }
     }

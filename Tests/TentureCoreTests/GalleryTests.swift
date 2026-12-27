@@ -17,6 +17,20 @@ struct GalleryTests {
         #expect(Wallpaper(URL(fileURLWithPath: "/walls/a.png"), in: root).folder == "")
     }
 
+    @Test func `finds the folders of a library behind a link`() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let real = directory.appendingPathComponent("real"), link = directory.appendingPathComponent("link")
+        try FileManager.default.createDirectory(at: real.appendingPathComponent("nature/alps"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        for (files, root) in [(real, link), (link, real), (real.resolvingSymlinksInPath(), link), (link, link)] {
+            let paths = ["a.png", "nature/alps/b.png"].map(files.appendingPathComponent)
+            #expect(Wallpaper.all(paths, in: root).map(\.folder) == ["", "nature/alps"])
+        }
+        // A folder whose name only starts like the library is outside.
+        #expect(Wallpaper(directory.appendingPathComponent("real 2/a.png"), in: real).folder == "")
+    }
+
     @Test(arguments: [
         ("", 3), ("foret", 1), ("NATURE", 2), ("nature lac", 1), ("  lac  ", 1), ("jpg", 0), ("nature city", 0),
     ])

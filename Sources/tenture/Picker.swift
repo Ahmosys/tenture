@@ -9,7 +9,13 @@ import TentureCore
 @Observable
 private final class PickerModel {
     /// Images, search and selection.
-    var gallery: Gallery
+    var gallery: Gallery {
+        didSet {
+            guard gallery.selection != oldValue.selection else { return }
+            // Nothing to prepare for the wallpaper that is already there.
+            decoder?.select(gallery.selection?.id == current ? nil : gallery.selection?.id)
+        }
+    }
     /// Size of the panel and of its grid.
     let size: PickerSize
     /// ID of the wallpaper already on the display, marked in the grid.
@@ -52,18 +58,23 @@ private final class PickerModel {
     @ObservationIgnored weak var scrollView: NSScrollView?
     /// Source of the images shown in the grid.
     @ObservationIgnored private let thumbnails: Thumbnails
+    /// Decodes the selected image in advance. `nil` in native mode, which does not use its pixels.
+    @ObservationIgnored private let decoder: EarlyDecoder?
     /// Closes the panel with the chosen file, or `nil` to cancel.
     @ObservationIgnored let finish: (URL?) -> Void
 
     init(_ gallery: Gallery, current: Wallpaper.ID?, size: PickerSize, isGlass: Bool, escClearsSearch: Bool,
-         thumbnails: Thumbnails, finish: @escaping (URL?) -> Void) {
+         thumbnails: Thumbnails, decoder: EarlyDecoder?, finish: @escaping (URL?) -> Void) {
         self.gallery = gallery
         self.current = current
         self.size = size
         self.isGlass = isGlass
         self.escClearsSearch = escClearsSearch
         self.thumbnails = thumbnails
+        self.decoder = decoder
         self.finish = finish
+        // The first image is selected when the current one is not in the library.
+        if let selection = gallery.selection, selection.id != current { decoder?.select(selection.id) }
     }
 
     /// Load the thumbnail of a wallpaper that became visible.
@@ -976,7 +987,7 @@ private func observeUndo(in panel: NSPanel, _ model: PickerModel) -> [any NSObje
 ///   - escClearsSearch: Whether Esc clears the search before it closes the panel.
 /// - Returns: The chosen file, or `nil` when the panel is cancelled.
 func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?,
-                   style: PickerLook, escClearsSearch: Bool) throws -> URL? {
+                   style: PickerLook, escClearsSearch: Bool, decoder: EarlyDecoder?) throws -> URL? {
     let screens = try connectedScreens()
     let screen = screenUnderCursor(screens) ?? screens[0]
     let isGlass = if #available(macOS 26, *) { style == .glass } else { false }
@@ -992,9 +1003,12 @@ func pickWallpaper(_ wallpapers: [Wallpaper], current: Snapshot, target: String?
         escClearsSearch: escClearsSearch,
         // One size for all screens, so that they share the cache.
         thumbnails: Thumbnails(directory: Files.thumbnails,
-                               size: CGSize(width: Layout.cell.width * 2, height: Layout.cell.height * 2))
+                               size: CGSize(width: Layout.cell.width * 2, height: Layout.cell.height * 2)),
+        decoder: decoder
     ) { file in
         choice = file
+        // The panel closes in the meantime.
+        if let file { decoder?.confirm(file.path) }
         NSApplication.shared.stopModal()
     }
     panel.contentView = NSHostingView(rootView: PickerView(model: model))

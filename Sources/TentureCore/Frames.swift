@@ -47,7 +47,7 @@ struct Frame: Codable, Equatable {
 }
 
 /// An image decoded to packed BGRA rows.
-package struct DecodedImage {
+package struct DecodedImage: Sendable {
     let frame: Frame
     let pixels: Data
 

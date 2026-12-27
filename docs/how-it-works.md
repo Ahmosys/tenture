@@ -28,7 +28,7 @@ sequenceDiagram
 1. **Lock.** Changes run one at a time. While one runs, only the latest waiting request is kept.
 2. **Start.** If `mode` is `resident` and the resident is not running, the command starts it. If it runs another version, the command replaces it.
 3. **Choice.** The settings, the history and the current wallpapers decide the image.
-4. **Pixels.** `random` and `next` usually find their image already decoded on disk. Other changes decode it now.
+4. **Pixels.** `random` and `next` usually find their image already decoded on disk. The picker decodes the image that stays selected, before you confirm. Other changes decode it now.
 5. **Animation.** The resident copies the pixels to graphics memory once, shared by the screens that show the image, and animates them together.
 
 With `--display`, only the pixels of that screen are sent, and only that screen is animated.
@@ -55,6 +55,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `Layout` | Placement of an image on a screen |
 | `Images`, `PreparedImage`, `Thumbnails` | Decode images, and keep the next one and the thumbnails on disk |
 | `JPEG` | Decode large JPEG files with VideoToolbox. ImageIO decodes the other images |
+| `EarlyDecoder` | Decodes the image selected in the picker before the user confirms |
 | `Frames` | Format of the pixels sent to the resident |
 | `ChangeQueue` | Lock between processes |
 | `ChangeCommand` | Runs `onChange`, and starts programs that outlive the command |

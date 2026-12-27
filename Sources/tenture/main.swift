@@ -107,17 +107,21 @@ func desktopState(_ resident: ResidentClient?) throws -> DesktopState {
 /// Let the user choose an image of the library. Returns `nil` when they cancel, or when a picker is already open.
 ///
 /// - Parameter display: Display to change. It is found before the panel opens, since choosing moves the pointer.
-func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws -> URL? {
+/// - Returns: The image, with its pixels when they were decoded during the choice.
+func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws -> (file: URL, image: DecodedImage?)? {
     let wallpapers = Wallpaper.all(settings.images(), in: settings.root)
     guard !wallpapers.isEmpty else { throw TentureError.noImages(directory: settings.root.path) }
-    let desktop = try desktopState(ResidentClient())
-    let target = try display?.display(in: desktop.displays, cursor: desktop.cursor).id
+    let resident = ResidentClient(), desktop = try desktopState(resident)
+    let chosen = try display?.display(in: desktop.displays, cursor: desktop.cursor), target = chosen?.id
     display = target.map(DisplayChoice.named)
-    return try ChangeQueue.withPickerLock(in: Files.storage) {
+    let usesPixels = resident != nil && settings.mode != .native
+    let decoder = usesPixels ? EarlyDecoder(filling: pixelSize(chosen.map { [$0] } ?? desktop.displays)) : nil
+    let file = try ChangeQueue.withPickerLock(in: Files.storage) {
         try pickWallpaper(wallpapers, current: desktop.paths, target: target,
                           style: settings.pickerStyle ?? .standard,
-                          escClearsSearch: settings.escClearsSearch ?? true)
+                          escClearsSearch: settings.escClearsSearch ?? true, decoder: decoder)
     } ?? nil
+    return file.map { ($0, decoder?.image($0.path)) }
 }
 
 /// Choose the next wallpaper and show it with the active mode.
@@ -129,7 +133,9 @@ func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws ->
 ///   - options: Command-line values, which win over the settings.
 ///   - settings: Settings loaded from `Files.config`.
 ///   - ids: Displays to change when `options` names none. `nil` changes them all.
-func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings, only ids: Set<String>? = nil) throws {
+///   - decoded: Pixels of the image to set, already decoded for these displays.
+func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings, only ids: Set<String>? = nil,
+            decoded early: DecodedImage? = nil) throws {
     let seconds = try validDuration(options.duration ?? settings.duration)
     let effect = (options.transition ?? settings.transition).resolved()
 
@@ -211,6 +217,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     }
     if let resident {
         let decoded = try Set(destinations.values).map { path in
+            if let early, early.path == path { return early }
             let displays = displays(showing: path)
             return try images.image(path, for: displays) ?? DecodedImage(path, filling: pixelSize(displays))
         }
@@ -370,10 +377,12 @@ func run(_ command: Command) throws {
         runApp { try await preview(settings, seconds: seconds) }
     case .change(var selection, var options):
         let settings = try loadSettings()
+        var decoded: DecodedImage?
         if selection == .pick {
             connectApp()
-            guard let file = try pickFile(settings, for: &options.display) else { return }
-            selection = .set(file)
+            guard let choice = try pickFile(settings, for: &options.display) else { return }
+            selection = .set(choice.file)
+            decoded = choice.image
         }
         if options.dryRun {
             try change(selection, options, settings: settings)
@@ -381,7 +390,7 @@ func run(_ command: Command) throws {
             // A newer request replacing this one is a normal outcome.
             _ = try ChangeQueue.withLatestRequest(in: Files.storage) {
                 try Files.loginItem.update(enabled: settings.launchAtLogin == true, executable: executablePath())
-                try change(selection, options, settings: settings)
+                try change(selection, options, settings: settings, decoded: decoded)
             }
         }
     }

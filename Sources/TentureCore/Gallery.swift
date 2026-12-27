@@ -13,12 +13,32 @@ package struct Wallpaper: Identifiable, Equatable, Sendable {
 
     /// Describe an image found in the library folder `root`.
     package init(_ file: URL, in root: URL) {
+        self.init(file, in: root, resolved: root.resolvingSymlinksInPath())
+    }
+
+    /// Describe the images found in the library folder `root`.
+    package static func all(_ files: [URL], in root: URL) -> [Wallpaper] {
+        let resolved = root.resolvingSymlinksInPath()
+        return files.map { Wallpaper($0, in: root, resolved: resolved) }
+    }
+
+    /// - Parameter resolved: `root` without symbolic links.
+    private init(_ file: URL, in root: URL, resolved: URL) {
         self.file = file
         name = file.deletingPathExtension().lastPathComponent
-        // The library can be reached through a symbolic link, so compare resolved paths.
-        let base = root.resolvingSymlinksInPath().pathComponents
-        let parent = file.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents
-        folder = parent.starts(with: base) ? parent.dropFirst(base.count).joined(separator: "/") : ""
+        // The library can be reached through a symbolic link. Resolving one for each image is slow, and only
+        // needed when the paths are not written the same way.
+        let parent = file.deletingLastPathComponent()
+        folder = Self.path(of: parent, in: root) ?? Self.path(of: parent, in: resolved)
+            ?? Self.path(of: parent.resolvingSymlinksInPath(), in: resolved) ?? ""
+    }
+
+    /// Return the path of a folder relative to another one that contains it, as they are written.
+    private static func path(of folder: URL, in root: URL) -> String? {
+        let path = folder.path, base = root.path
+        if path == base { return "" }
+        let prefix = base.hasSuffix("/") ? base : base + "/"
+        return path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : nil
     }
 
     /// Whether the image is in a folder or one of its subfolders. `nil` stands for the whole library.

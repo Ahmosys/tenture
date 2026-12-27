@@ -108,7 +108,7 @@ func desktopState(_ resident: ResidentClient?) throws -> DesktopState {
 ///
 /// - Parameter display: Display to change. It is found before the panel opens, since choosing moves the pointer.
 func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws -> URL? {
-    let wallpapers = settings.images().map { Wallpaper($0, in: settings.root) }
+    let wallpapers = Wallpaper.all(settings.images(), in: settings.root)
     guard !wallpapers.isEmpty else { throw TentureError.noImages(directory: settings.root.path) }
     let desktop = try desktopState(ResidentClient())
     let target = try display?.display(in: desktop.displays, cursor: desktop.cursor).id

@@ -47,5 +47,9 @@ struct PreparedImageTests {
         PreparedImage.removeUnused(keeping: settings.groups(of: displays), in: directory)
         #expect(try Set(FileManager.default.contentsOfDirectory(atPath: directory.path))
             == ["next-wallpaper", "next-wallpaper-2", "shown-wallpaper-2", "thumbnails"])
+        settings.displays["1"] = DisplaySettings()
+        PreparedImage.removeUnused(keeping: settings.groups(of: displays), in: directory)
+        #expect(try Set(FileManager.default.contentsOfDirectory(atPath: directory.path))
+            == ["next-wallpaper-2", "shown-wallpaper-2", "thumbnails"])
     }
 }

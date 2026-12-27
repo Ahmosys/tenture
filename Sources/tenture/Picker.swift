@@ -73,6 +73,8 @@ private final class PickerModel {
         self.thumbnails = thumbnails
         self.decoder = decoder
         self.finish = finish
+        // The first image is selected when the current one is not in the library.
+        if let selection = gallery.selection, selection.id != current { decoder?.select(selection.id) }
     }
 
     /// Load the thumbnail of a wallpaper that became visible.

@@ -70,7 +70,11 @@ struct ResidentClient {
     ///
     /// Returns once the animation has finished on every display.
     func render(_ request: RenderRequest, images: [DecodedImage]) throws {
-        try send(.render, FramePayload.encode(request, images: images))
+        do { try send(.render, FramePayload.encode(request, images: images)) }
+        catch TentureError.residentRejected where images.contains(where: \.hasLostFile) {
+            // The pixels are still in the memory of this process.
+            try send(.render, FramePayload.encode(request, images: images.map(\.withoutFile)))
+        }
     }
 
     /// Pause, resume or refresh the automatic changes, and return the resulting state.

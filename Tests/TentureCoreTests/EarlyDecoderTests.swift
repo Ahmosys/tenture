@@ -21,19 +21,20 @@ struct EarlyDecoderTests {
             decoder.select(first)
             decoder.select(second)
             decoder.confirm(second)
-            let image = try #require(decoder.image(second))
+            let image = try #require(decoder.image(second, filling: size))
             #expect(image.path == second && image.frame.width == 40)
-            #expect(decoder.image(first) == nil)
+            #expect(decoder.image(first, filling: size) == nil)
+            #expect(decoder.image(second, filling: CGSize(width: 20, height: 21)) == nil)
         }
     }
 
     @Test func `nothing is kept without a selection`() throws {
         try withImages { first, _ in
             let decoder = EarlyDecoder(filling: size, delay: 0)
-            #expect(decoder.image(first) == nil)
+            #expect(decoder.image(first, filling: size) == nil)
             decoder.select(first)
             decoder.select(nil)
-            #expect(decoder.image(first) == nil)
+            #expect(decoder.image(first, filling: size) == nil)
         }
     }
 
@@ -41,11 +42,11 @@ struct EarlyDecoderTests {
         try withImages { first, _ in
             let decoder = EarlyDecoder(filling: size, delay: 0)
             decoder.confirm(first)
-            #expect(decoder.image(first) != nil)
+            #expect(decoder.image(first, filling: size) != nil)
             try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: first)
-            #expect(decoder.image(first) == nil)
+            #expect(decoder.image(first, filling: size) == nil)
             decoder.confirm("/missing.png")
-            #expect(decoder.image("/missing.png") == nil)
+            #expect(decoder.image("/missing.png", filling: size) == nil)
         }
     }
 }

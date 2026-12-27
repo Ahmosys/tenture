@@ -107,8 +107,8 @@ func desktopState(_ resident: ResidentClient?) throws -> DesktopState {
 /// Let the user choose an image of the library. Returns `nil` when they cancel, or when a picker is already open.
 ///
 /// - Parameter display: Display to change. It is found before the panel opens, since choosing moves the pointer.
-/// - Returns: The image, with its pixels when they were decoded during the choice.
-func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws -> (file: URL, image: DecodedImage?)? {
+/// - Returns: The image, with what decoded it during the choice.
+func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws -> (file: URL, decoder: EarlyDecoder?)? {
     let wallpapers = Wallpaper.all(settings.images(), in: settings.root)
     guard !wallpapers.isEmpty else { throw TentureError.noImages(directory: settings.root.path) }
     let resident = ResidentClient(), desktop = try desktopState(resident)
@@ -121,7 +121,7 @@ func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws ->
                           style: settings.pickerStyle ?? .standard,
                           escClearsSearch: settings.escClearsSearch ?? true, decoder: decoder)
     } ?? nil
-    return file.map { ($0, decoder?.image($0.path)) }
+    return file.map { ($0, decoder) }
 }
 
 /// Choose the next wallpaper and show it with the active mode.
@@ -133,9 +133,9 @@ func pickFile(_ settings: Settings, for display: inout DisplayChoice?) throws ->
 ///   - options: Command-line values, which win over the settings.
 ///   - settings: Settings loaded from `Files.config`.
 ///   - ids: Displays to change when `options` names none. `nil` changes them all.
-///   - decoded: Pixels of the image to set, already decoded for these displays.
+///   - decoder: Decoder of the picker, which can have the pixels of the image to set.
 func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings, only ids: Set<String>? = nil,
-            decoded early: DecodedImage? = nil) throws {
+            decoder: EarlyDecoder? = nil) throws {
     let seconds = try validDuration(options.duration ?? settings.duration)
     let effect = (options.transition ?? settings.transition).resolved()
 
@@ -219,9 +219,8 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
     if let resident {
         images.prepareReturn(history, groups: groups)
         let decoded = try Set(destinations.values).map { path in
-            if let early, early.path == path { return early }
-            let displays = displays(showing: path)
-            return try images.take(path, for: displays) ?? DecodedImage(path, filling: pixelSize(displays))
+            let displays = displays(showing: path), size = pixelSize(displays)
+            return try images.take(path, for: displays) ?? decoder?.image(path, filling: size) ?? DecodedImage(path, filling: size)
         }
         // The animation leaves this process idle for long enough to decode the images of the later changes.
         let preparation = DispatchGroup()
@@ -386,12 +385,12 @@ func run(_ command: Command) throws {
         runApp { try await preview(settings, seconds: seconds) }
     case .change(var selection, var options):
         let settings = try loadSettings()
-        var decoded: DecodedImage?
+        var decoder: EarlyDecoder?
         if selection == .pick {
             connectApp()
             guard let choice = try pickFile(settings, for: &options.display) else { return }
             selection = .set(choice.file)
-            decoded = choice.image
+            decoder = choice.decoder
         }
         if options.dryRun {
             try change(selection, options, settings: settings)
@@ -399,7 +398,7 @@ func run(_ command: Command) throws {
             // A newer request replacing this one is a normal outcome.
             _ = try ChangeQueue.withLatestRequest(in: Files.storage) {
                 try Files.loginItem.update(enabled: settings.launchAtLogin == true, executable: executablePath())
-                try change(selection, options, settings: settings, decoded: decoded)
+                try change(selection, options, settings: settings, decoder: decoder)
             }
         }
     }

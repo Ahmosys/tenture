@@ -63,6 +63,11 @@ package struct DecodedImage: Sendable {
     /// Image file.
     package var path: String { frame.path }
 
+    /// Whether the file of the pixels was deleted, as anyone can do with a cache.
+    package var hasLostFile: Bool { file.map { access($0.path, R_OK) != 0 } ?? false }
+    /// The same image, sent with its pixels.
+    package var withoutFile: DecodedImage { DecodedImage(frame: frame, pixels: pixels) }
+
     /// Reuse pixels that are already decoded.
     init(frame: Frame, pixels: Data, file: PixelFile? = nil) {
         self.frame = frame

@@ -72,8 +72,12 @@ struct FrameTests {
 
         try Data(contentsOf: shown).dropLast().write(to: shown)
         #expect(throws: TentureError.self) { try decode(data, displays: ["1"]) }
+        #expect(!image.hasLostFile)
         try FileManager.default.removeItem(at: shown)
         #expect(throws: TentureError.self) { try decode(data, displays: ["1"]) }
+        #expect(image.hasLostFile)
+        let whole = try FramePayload.encode(request, images: [image.withoutFile])
+        #expect(throws: Never.self) { try decode(whole, displays: ["1"]) }
     }
 
     @Test func `a request can leave some displays alone`() throws {

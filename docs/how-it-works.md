@@ -148,4 +148,4 @@ Medians on an M3 Pro with macOS 27.3 and two displays (4448x2502 and 3024x1964),
 | Resident memory after a change | 74 MB |
 | Resident CPU when idle | 0.00 % |
 
-The times cover the whole command, without the animation. They move by up to about 20 % between two runs, so repeat them before you draw a conclusion.
+The times cover the whole command, without the animation. They move by up to about 20 % between two runs, so repeat them before you draw a conclusion. The memory varies more: it was 42 or 74 MB in different runs of the same build.

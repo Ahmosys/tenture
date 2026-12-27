@@ -86,11 +86,11 @@ package struct PreparedImage {
         directory.appendingPathComponent(group.isShared ? role.rawValue : "\(role.rawValue)-\(group.displays[0].id)")
     }
 
-    /// Delete the prepared images of the displays that no longer have their own.
+    /// Delete the prepared images of the groups that no longer exist.
     package static func removeUnused(keeping groups: [DisplayGroup], in directory: URL) {
         let used = Set(groups.flatMap { group in Role.allCases.map { file($0, for: group, in: directory).lastPathComponent } })
         for name in (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        where Role.allCases.contains(where: { name.hasPrefix($0.rawValue + "-") }) && !used.contains(name) {
+        where Role.allCases.contains(where: { name == $0.rawValue || name.hasPrefix($0.rawValue + "-") }) && !used.contains(name) {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
         }
     }

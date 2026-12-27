@@ -58,6 +58,8 @@ package final class EarlyDecoder {
     /// How long an image must stay selected, so that moving through the grid decodes nothing.
     private let delay: Double
     private var job: Job?
+    /// Decodes one image at a time, however fast the selection moves.
+    private let queue = DispatchQueue(label: "tenture.early", qos: .userInitiated)
 
     package init(filling size: CGSize, delay: Double = 0.15) {
         self.size = size
@@ -69,25 +71,23 @@ package final class EarlyDecoder {
         guard path != job?.path else { return }
         job?.cancel()
         job = path.map(Job.init)
-        start(after: delay)
+        guard let job else { return }
+        queue.asyncAfter(deadline: .now() + delay) { [size] in job.run(filling: size) }
     }
 
     /// Decode the image that the user chose, now if it had not started.
     package func confirm(_ path: String) {
         select(path)
-        start(after: 0)
+        guard let job else { return }
+        // Do not wait for an image that was selected before.
+        DispatchQueue.global(qos: .userInitiated).async { [size] in job.run(filling: size) }
     }
 
-    /// Return an image, waiting for the end of its decoding, or `nil` when it is not the selected one, was edited
-    /// or cannot be read.
-    package func image(_ path: String) -> DecodedImage? {
-        guard let job, job.path == path, job.version != nil, job.version == FileVersion(of: path) else { return nil }
+    /// Return an image, waiting for the end of its decoding, or `nil` when it is not the selected one, was edited,
+    /// cannot be read or is too small for this area: a larger display can be connected during the choice.
+    package func image(_ path: String, filling area: CGSize) -> DecodedImage? {
+        guard area.width <= size.width, area.height <= size.height, let job, job.path == path, job.version != nil, job.version == FileVersion(of: path) else { return nil }
         job.run(filling: size)
         return job.result()
-    }
-
-    private func start(after delay: Double) {
-        guard let job else { return }
-        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + delay) { [size] in job.run(filling: size) }
     }
 }

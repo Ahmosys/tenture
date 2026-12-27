@@ -48,6 +48,34 @@ struct FrameTests {
         #expect(throws: TentureError.self) { try decode(data, displays: ["1"]) }
     }
 
+    @Test func `pixels can stay in a file of the right size`() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("a.png"), next = directory.appendingPathComponent("next")
+        let shown = directory.appendingPathComponent("shown"), size = CGSize(width: 21, height: 20)
+        try writeImage(to: source, width: 83, height: 41)
+        try PreparedImage.save(source.path, collection: nil, filling: size, to: next)
+        let image = try #require(PreparedImage(from: next, collection: nil, filling: size)).moved(to: shown)
+        let request = RenderRequest(paths: ["1": source.path], effect: .fade, seconds: 1)
+        let data = try FramePayload.encode(request, images: [image])
+        #expect(image.file?.path == shown.path)
+
+        let surface = try #require(decode(data, displays: ["1"]).1[source.path])
+        surface.lock(options: .readOnly, seed: nil)
+        defer { surface.unlock(options: .readOnly, seed: nil) }
+        for row in 0..<image.frame.height {
+            let start = image.pixels.startIndex + row * image.frame.rowBytes
+            let expected = image.pixels[start..<start + image.frame.rowBytes]
+            #expect(Data(bytes: surface.baseAddress + row * surface.bytesPerRow, count: image.frame.rowBytes) == expected)
+        }
+
+        try Data(contentsOf: shown).dropLast().write(to: shown)
+        #expect(throws: TentureError.self) { try decode(data, displays: ["1"]) }
+        try FileManager.default.removeItem(at: shown)
+        #expect(throws: TentureError.self) { try decode(data, displays: ["1"]) }
+    }
+
     @Test func `a request can leave some displays alone`() throws {
         #expect(try decode(payload(), displays: ["1", "2", "3"]).0 == request)
     }

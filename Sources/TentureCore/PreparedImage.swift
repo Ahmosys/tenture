@@ -23,8 +23,13 @@ struct FileVersion: Codable, Equatable {
 /// Decoding is the slowest part of a change. It runs during the animation of the previous one, and the
 /// pixels wait on disk so that they use no memory in between.
 package struct PreparedImage {
-    /// Name of the file used by the displays that change together.
-    private static let sharedName = "next-wallpaper"
+    /// Use of a prepared image, and name of its file for the displays that change together.
+    package enum Role: String, CaseIterable, Sendable {
+        /// Shown by the next change.
+        case next = "next-wallpaper"
+        /// Shown now. It was `next`, and moved so that the resident can read it while another one is prepared.
+        case shown = "shown-wallpaper"
+    }
 
     /// JSON part of the file. Raw pixels follow it.
     private struct Header: Codable, Equatable {
@@ -36,6 +41,8 @@ package struct PreparedImage {
 
     /// Decoded image, whose pixels are read from the file when they are used.
     package let image: DecodedImage
+    /// Place of the pixels.
+    private let place: PixelFile
 
     /// Load the prepared image, or return `nil` when it is missing, damaged or outdated.
     ///
@@ -49,18 +56,28 @@ package struct PreparedImage {
               header.collection == collection, header.size == size, pixels.count == header.frame.byteCount,
               header.version == FileVersion(of: header.frame.path) else { return nil }
         image = DecodedImage(frame: header.frame, pixels: data[pixels])
+        place = PixelFile(path: file.path, offset: pixels.lowerBound)
+    }
+
+    /// Move the file, and return the image with its new place, for the resident to read it there.
+    ///
+    /// The file it was loaded from must not have been replaced since. When it cannot be moved, the image still has
+    /// its pixels in memory.
+    func moved(to file: URL) -> DecodedImage {
+        guard rename(place.path, file.path) == 0 else { return image }
+        return DecodedImage(frame: image.frame, pixels: image.pixels, file: PixelFile(path: file.path, offset: place.offset))
     }
 
     /// Return the file of the prepared image of a group. A display with its own settings has its own file.
-    package static func file(for group: DisplayGroup, in directory: URL) -> URL {
-        directory.appendingPathComponent(group.isShared ? sharedName : "\(sharedName)-\(group.displays[0].id)")
+    package static func file(_ role: Role = .next, for group: DisplayGroup, in directory: URL) -> URL {
+        directory.appendingPathComponent(group.isShared ? role.rawValue : "\(role.rawValue)-\(group.displays[0].id)")
     }
 
     /// Delete the prepared images of the displays that no longer have their own.
     package static func removeUnused(keeping groups: [DisplayGroup], in directory: URL) {
-        let used = Set(groups.map { file(for: $0, in: directory).lastPathComponent })
+        let used = Set(groups.flatMap { group in Role.allCases.map { file($0, for: group, in: directory).lastPathComponent } })
         for name in (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        where name.hasPrefix(sharedName + "-") && !used.contains(name) {
+        where Role.allCases.contains(where: { name.hasPrefix($0.rawValue + "-") }) && !used.contains(name) {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
         }
     }

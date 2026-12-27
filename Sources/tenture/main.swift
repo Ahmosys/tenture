@@ -219,7 +219,7 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
         let decoded = try Set(destinations.values).map { path in
             if let early, early.path == path { return early }
             let displays = displays(showing: path)
-            return try images.image(path, for: displays) ?? DecodedImage(path, filling: pixelSize(displays))
+            return try images.take(path, for: displays) ?? DecodedImage(path, filling: pixelSize(displays))
         }
         // The animation leaves this process idle for long enough to decode the next images.
         let preparation = DispatchGroup()

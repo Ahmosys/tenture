@@ -22,8 +22,8 @@ package struct NextImages {
     package private(set) var destinations = Snapshot()
     /// Images to prepare, one per group.
     package private(set) var preparations = [Preparation]()
-    /// Images decoded in advance, by path, with the displays they are large enough for.
-    private var prepared = [String: (image: DecodedImage, displays: Set<String>)]()
+    /// Images decoded in advance, by path, with the group they are large enough for.
+    private var prepared = [String: (image: PreparedImage, group: DisplayGroup)]()
     /// Folder that had no image, to explain why nothing was chosen.
     private var emptyFolder: String?
 
@@ -60,12 +60,12 @@ package struct NextImages {
         // No folder has such a name, so a random draw never takes a sorted image for its own.
         let source = sorting == .random ? collection ?? group.collection : "/" + sorting.rawValue
         let cache = PreparedImage.file(for: group, in: caches)
-        let ready = PreparedImage(from: cache, collection: source, filling: size)?.image
+        let ready = PreparedImage(from: cache, collection: source, filling: size)
         let displayed = current.merging(destinations) { $1 }
 
         let file: URL?, next: String?
         if sorting == .random {
-            file = history.draw(files, collection: source, current: displayed, preferring: ready?.path)
+            file = history.draw(files, collection: source, current: displayed, preferring: ready?.image.path)
             // Drawn on a copy: the real draw happens at the next change, which can still refuse this image.
             var upcoming = history
             next = file.flatMap { file in
@@ -78,7 +78,7 @@ package struct NextImages {
         }
         guard let file, targets.contains(where: { current[$0.id] != file.path }) else { return }
         for target in targets { destinations[target.id] = file.path }
-        if let ready, ready.path == file.path { prepared[file.path] = (ready, group.ids) }
+        if let ready, ready.image.path == file.path { prepared[file.path] = (ready, group) }
         if let next { preparations.append(Preparation(path: next, collection: source, size: size, file: cache)) }
     }
 
@@ -88,9 +88,13 @@ package struct NextImages {
         throw emptyFolder.map { .noImages(directory: $0) } ?? .noDifferentWallpaper
     }
 
-    /// Return an image decoded in advance, when it is large enough for these displays.
-    package func image(_ path: String, for displays: [Display]) -> DecodedImage? {
-        guard let ready = prepared[path], ready.displays.isSuperset(of: displays.map(\.id)) else { return nil }
-        return ready.image
+    /// Take an image decoded in advance, when it is large enough for these displays.
+    ///
+    /// Its file becomes the one of the wallpaper on screen, so call this before running the preparations, once the
+    /// change is certain.
+    package mutating func take(_ path: String, for displays: [Display]) -> DecodedImage? {
+        guard let ready = prepared[path], ready.group.ids.isSuperset(of: displays.map(\.id)) else { return nil }
+        prepared[path] = nil
+        return ready.image.moved(to: PreparedImage.file(.shown, for: ready.group, in: caches))
     }
 }

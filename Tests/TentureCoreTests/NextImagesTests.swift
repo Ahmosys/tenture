@@ -59,15 +59,21 @@ struct NextImagesTests {
             var second = NextImages(for: displays, current: first.destinations, caches: directory)
             second.choose(for: group, sorting: .random, history: &history)
             #expect(Set(second.destinations.values) == [preparation.path])
-            #expect(second.image(preparation.path, for: displays)?.path == preparation.path)
             let other = Display(id: "9", name: "Larger", size: CGSize(width: 80, height: 80))
-            #expect(second.image(preparation.path, for: [other]) == nil)
+            let tooSmall = second.take(preparation.path, for: [other])
+            #expect(tooSmall == nil)
+            let result = second.take(preparation.path, for: displays), taken = try #require(result)
+            #expect(taken.path == preparation.path)
+            // The next image can be prepared while the resident reads this one.
+            #expect(taken.file?.path == directory.path + "/shown-wallpaper")
+            #expect(!FileManager.default.fileExists(atPath: directory.path + "/next-wallpaper"))
 
             // The order of the settings does not take an image prepared for a random draw.
             var sorted = NextImages(for: displays, current: [:], caches: directory)
             sorted.choose(for: group, sorting: .ascending, history: &history)
             let path = try #require(sorted.destinations["1"])
-            #expect(sorted.image(path, for: displays) == nil)
+            let unsorted = sorted.take(path, for: displays)
+            #expect(unsorted == nil)
         }
     }
 

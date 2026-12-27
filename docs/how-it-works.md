@@ -29,7 +29,7 @@ sequenceDiagram
 2. **Start.** If `mode` is `resident` and the resident is not running, the command starts it. If it runs another version, the command replaces it.
 3. **Choice.** The settings, the history and the current wallpapers decide the image.
 4. **Pixels.** `random` and `next` usually find their image already decoded on disk. The picker decodes the image that stays selected, before you confirm. Other changes decode it now.
-5. **Animation.** The resident copies the pixels to graphics memory once, shared by the screens that show the image, and animates them together.
+5. **Animation.** The resident copies the pixels to graphics memory once, straight from the disk for a prepared image, shared by the screens that show the image, and animates them together.
 
 With `--display`, only the pixels of that screen are sent, and only that screen is animated.
 

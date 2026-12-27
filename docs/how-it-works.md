@@ -54,6 +54,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `Displays` | Description of a screen, choice of `--display`, and groups of screens |
 | `Layout` | Placement of an image on a screen |
 | `Images`, `PreparedImage`, `Thumbnails` | Decode images, and keep the next one and the thumbnails on disk |
+| `JPEG` | Decode large JPEG files with VideoToolbox. ImageIO decodes the other images |
 | `Frames` | Format of the pixels sent to the resident |
 | `ChangeQueue` | Lock between processes |
 | `ChangeCommand` | Runs `onChange`, and starts programs that outlive the command |

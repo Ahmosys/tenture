@@ -62,6 +62,7 @@ package struct DecodedImage {
 
     /// Decode a file at the smallest size that still fills `size`.
     package init(_ path: String, filling size: CGSize) throws(TentureError) {
+        if let fast = FastJPEG.decode(path, filling: size) { self = fast; return }
         try self.init(decodeImage(path, filling: size, cache: false), path: path)
     }
 

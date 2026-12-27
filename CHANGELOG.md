@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/Ahmosys/tenture/compare/v0.10.0...v0.10.1) (2026-12-27)
+
+
+### Performance
+
+* start wallpaper changes faster ([#22](https://github.com/Ahmosys/tenture/issues/22)) ([4236b8e](https://github.com/Ahmosys/tenture/commit/4236b8e5dd9099a45f7312f48a0d0498c7b1a082))
+
 ## [0.10.0](https://github.com/Ahmosys/tenture/compare/v0.9.0...v0.10.0) (2026-12-26)
 
 

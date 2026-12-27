@@ -134,17 +134,18 @@ tenture start
 
 This animates the desktop for about two minutes, with generated images and its own settings. Do not change the wallpaper while it runs. To compare with another version, build it in a separate `git worktree` and pass the path of its executable to the script.
 
-Medians on an M3 Pro with macOS 27.3 and two displays (4448x2502 and 3024x1964), on 21 December 2026, at `203e506`:
+Medians on an M3 Pro with macOS 27.3 and two displays (4448x2502 and 3024x1964), on 27 December 2026, at `888c82f`:
 
 | Measure | Result |
 |---|---|
-| `random`, next image prepared | 58 ms |
-| `random`, nothing prepared | 129 ms |
-| `set`, 4K JPEG | 131 ms |
-| `set`, 4K PNG | 124 ms |
-| `set`, 24 MP JPEG | 253 ms |
-| `current` | 7 ms |
-| Resident memory after a change | 42 MB |
+| `random`, next image prepared | 49 ms |
+| `random`, nothing prepared | 149 ms |
+| `previous` | 43 ms |
+| `set`, 4K JPEG | 151 ms |
+| `set`, 4K PNG | 136 ms |
+| `set`, 24 MP JPEG | 208 ms |
+| `current` | 6 ms |
+| Resident memory after a change | 74 MB |
 | Resident CPU when idle | 0.00 % |
 
 The times cover the whole command, without the animation. They move by up to about 20 % between two runs, so repeat them before you draw a conclusion.

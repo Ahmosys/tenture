@@ -378,7 +378,8 @@ func run(_ command: Command) throws {
         let settings = try loadSettings()
         let seconds = try validDuration(settings.duration)
         let screens = try connectedScreens()
-        let timeout = Duration.seconds(20 + Double(Effect.allCases.count) * seconds)
+        // Each effect is followed by a pause of one second.
+        let timeout = Duration.seconds(20 + Double(Effect.allCases.count) * (seconds + 1))
         runApp(timeout: timeout) { try await demo(settings, screens: screens, seconds: seconds) }
     case .preview:
         connectApp(.regular)

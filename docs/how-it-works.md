@@ -61,7 +61,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `ChangeQueue` | Lock between processes |
 | `ChangeCommand` | Runs `onChange`, and starts programs that outlive the command |
 | `Gallery`, `FolderMenu`, `ActionMenu` | Search, folders, actions and selection of the picker |
-| `PickerSize` | Size of the picker on a screen |
+| `PickerSize` | Size of the picker on a screen, and where to scroll to show a row |
 | `LoginItem` | launchd agent |
 | `TentureError` | Every error, with its message |
 
@@ -91,6 +91,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 - **The command and the resident come from the same build.** Only the version number is compared, so stop the resident before you build. After an update, commands can still talk to the previous resident until a change replaces it: keep the `state`, `stop` and `slideshow` messages compatible. Only `render` can change freely.
 - **Load the launchd agent again at each start.** macOS refuses to run an agent whose executable was rebuilt since it was loaded.
 - **Keep the path the command was run with.** With Homebrew it is a link that survives updates, while the folder it leads to is deleted. The login agent and the slideshow use this path, so do not resolve its links.
+- **Do not follow the keyboard with SwiftUI's `scrollTo` in the grid of the picker.** It can lose a call made while the previous one is animating, which leaves the selected image hidden. `PickerModel` scrolls the AppKit view instead.
 - **Do not use `@State`.** This SwiftUI macro needs Xcode, and the Command Line Tools must be enough.
 
 ## Making a change

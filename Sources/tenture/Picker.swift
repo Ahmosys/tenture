@@ -132,6 +132,43 @@ private final class PickerModel {
         scrollView.flashScrollers()
     }
 
+    /// Move the selection with the keyboard, and scroll to it.
+    private func move(_ direction: Gallery.Direction, rows: Int = 1) {
+        gallery.move(direction, rows: rows)
+        scrollToSelection()
+    }
+
+    /// Scroll just enough to show the whole selected image.
+    ///
+    /// SwiftUI can lose a `scrollTo` made during the animation of the previous one, as when a key repeats. The
+    /// rows all have the same height, so scroll the view of AppKit instead.
+    private func scrollToSelection() {
+        guard let scrollView, let index = gallery.visible.firstIndex(where: { $0 == gallery.selection }) else { return }
+        let top = Layout.gridPadding + CGFloat(index / gallery.columns) * Layout.row
+        let bounds = scrollView.contentView.bounds, insets = scrollView.contentInsets
+        // Even when the image is visible now, an animation in progress could take it away.
+        scroll(to: PickerSize.offset(showing: top...(top + Layout.row), from: bounds.minY, height: bounds.height,
+                                     top: insets.top, bottom: insets.bottom),
+               duration: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.12)
+    }
+
+    /// Stop the grid where it is, before SwiftUI scrolls it.
+    func stopScrolling() {
+        if let scrollView { scroll(to: scrollView.contentView.bounds.minY, duration: 0) }
+    }
+
+    /// Scroll the grid. It replaces the animation in progress, if any.
+    private func scroll(to offset: CGFloat, duration: TimeInterval) {
+        guard let scrollView else { return }
+        let clip = scrollView.contentView
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            clip.animator().setBoundsOrigin(CGPoint(x: clip.bounds.minX, y: offset))
+        }
+        scrollView.reflectScrolledClipView(clip)
+    }
+
     /// Search for the text of the field, after an undo that SwiftUI does not see.
     func search(_ text: String) {
         if menu == nil { gallery.query = text } else { menu?.query = text }
@@ -147,6 +184,7 @@ private final class PickerModel {
     func selectRandom() {
         stillPointer = NSEvent.mouseLocation
         gallery.selectRandom()
+        scrollToSelection()
     }
 
     /// Open the settings in an editor and close the picker.
@@ -196,6 +234,8 @@ private final class PickerModel {
         let isSecondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
         guard isSecondary, menu == nil, actions == nil, let hovered else { return false }
         gallery.select(hovered)
+        // It can be partly hidden.
+        scrollToSelection()
         toggleActions()
         return true
     }
@@ -237,8 +277,8 @@ private final class PickerModel {
         switch event.specialKey {
         case .upArrow where actions != nil: actions?.move(by: -PickerAction.allCases.count)
         case .downArrow where actions != nil: actions?.move(by: PickerAction.allCases.count)
-        case .upArrow: if menu == nil { gallery.move(.first) } else { menu?.move(by: -gallery.folders.count) }
-        case .downArrow: if menu == nil { gallery.move(.last) } else { menu?.move(by: gallery.folders.count) }
+        case .upArrow: if menu == nil { move(.first) } else { menu?.move(by: -gallery.folders.count) }
+        case .downArrow: if menu == nil { move(.last) } else { menu?.move(by: gallery.folders.count) }
         case .carriageReturn, .enter:
             guard menu == nil, let selection = gallery.selection else { return false }
             showInFinder(selection)
@@ -284,12 +324,12 @@ private final class PickerModel {
 
     private func handleInGrid(_ event: NSEvent) -> Bool {
         switch event.specialKey {
-        case .leftArrow: gallery.move(.left)
-        case .rightArrow: gallery.move(.right)
-        case .upArrow: gallery.move(.up)
-        case .downArrow: gallery.move(.down)
-        case .pageUp: gallery.move(.up, rows: size.rows)
-        case .pageDown: gallery.move(.down, rows: size.rows)
+        case .leftArrow: move(.left)
+        case .rightArrow: move(.right)
+        case .upArrow: move(.up)
+        case .downArrow: move(.down)
+        case .pageUp: move(.up, rows: size.rows)
+        case .pageDown: move(.down, rows: size.rows)
         case .carriageReturn, .enter:
             if let selection = gallery.selection {
                 finish(selection.file)
@@ -311,6 +351,10 @@ private enum Layout {
     static let margin: CGFloat = 24
     /// Height of the name below an image, with the space between them.
     static let name: CGFloat = 21
+    /// Height of a row of the grid, with the space around it.
+    static let row = cell.height + name + spacing
+    /// Space above and below the rows of the grid.
+    static let gridPadding = margin - spacing / 2
     /// Panel on a screen that is large enough.
     static let panel = CGSize(width: 1040, height: 700)
     /// Smallest space between the panel and the edges of the screen.
@@ -777,7 +821,7 @@ private struct PickerView: View {
                     }
                 }
                 .padding(.horizontal, Layout.margin)
-                .padding(.vertical, Layout.margin - Layout.spacing / 2)
+                .padding(.vertical, Layout.gridPadding)
                 .background { ScrollViewFinder(model: model) }
             }
             // The bar of the system takes space with some mice, and would push the grid off center.
@@ -792,12 +836,10 @@ private struct PickerView: View {
             }
             .onChange(of: model.gallery.selection) { _, selection in
                 if !model.isPointing { announce(selection?.name ?? model.emptyMessage) }
-                // An image under the pointer is already visible, and scrolling would move it away.
-                guard !model.isPointing, let id = selection?.id else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { proxy.scrollTo(id) }
             }
             // The selection can stay the same while the images around it change.
             .onChange(of: [model.gallery.folder, model.gallery.query]) {
+                model.stopScrolling()
                 if let id = model.gallery.selection?.id { proxy.scrollTo(id, anchor: .center) }
             }
         }

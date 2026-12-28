@@ -24,4 +24,17 @@ struct PickerSizeTests {
         #expect(size.panel.width <= CGFloat(width))
         #expect(size.panel.height == CGFloat(height))
     }
+
+    // 700 points high, with 60 covered at each end.
+    @Test(arguments: [(200, 385, 100, 100), (571, 756, 0, 116), (700, 885, 0, 245), (16, 201, 300, -44),
+                      (940, 1125, 300, 485)])
+    func `scrolls just enough to show a row between the bars`(top: Int, bottom: Int, offset: Int, expected: Int) {
+        let result = PickerSize.offset(showing: CGFloat(top)...CGFloat(bottom), from: CGFloat(offset), height: 700,
+                                       top: 60, bottom: 60)
+        #expect(result == CGFloat(expected))
+    }
+
+    @Test func `shows the top of a row that is too tall`() {
+        #expect(PickerSize.offset(showing: 200...385, from: 0, height: 200, top: 60, bottom: 60) == 140)
+    }
 }

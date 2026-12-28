@@ -1,3 +1,7 @@
 .build/
 .DS_Store
 .swiftpm/
+
+# Third-party skills, listed in skills-lock.json
+.agents/skills/apple-design/
+.claude/skills/apple-design

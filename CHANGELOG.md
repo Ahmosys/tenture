@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/Ahmosys/tenture/compare/v0.11.0...v0.11.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* always scroll to the image selected with the keyboard ([#27](https://github.com/Ahmosys/tenture/issues/27)) ([e4cbb17](https://github.com/Ahmosys/tenture/commit/e4cbb175622d29c008fd24806e978bae3a916164))
+
 ## [0.11.0](https://github.com/Ahmosys/tenture/compare/v0.10.1...v0.11.0) (2026-12-28)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/Ahmosys/tenture/compare/v0.10.1...v0.11.0) (2026-12-28)
+
+
+### Features
+
+* add the outer and wave transitions, and an angle ([#25](https://github.com/Ahmosys/tenture/issues/25)) ([2b41a11](https://github.com/Ahmosys/tenture/commit/2b41a11cbc1a1e652dd8ec91766cdfb30383f1f6))
+
 ## [0.10.1](https://github.com/Ahmosys/tenture/compare/v0.10.0...v0.10.1) (2026-12-27)
 
 

@@ -32,14 +32,18 @@
       "enum": [
         "random",
         "grow",
+        "outer",
         "wipe",
+        "wave",
         "slide",
         "fade"
       ],
       "enumDescriptions": [
         "A different one at each change.",
         "A circle that opens from the pointer.",
-        "The new image is uncovered from one side to the other.",
+        "The old image closes in a circle around the pointer.",
+        "The new image is uncovered from one side to the other, in the direction of \"angle\".",
+        "Like wipe, with a wavy edge.",
         "The new image pushes in from the side.",
         "The new image appears gradually."
       ],
@@ -51,6 +55,13 @@
       "minimum": 0.1,
       "maximum": 5,
       "default": 1.1
+    },
+    "angle": {
+      "description": "Direction of wipe and wave in degrees, clockwise: 0 goes right, 90 down, 180 left and 270 up.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 360,
+      "default": 0
     },
     "mode": {
       "description": "Who draws the wallpaper. Without this key, the resident is used only while it is running. Also set by: tenture mode",

@@ -208,7 +208,8 @@ func change(_ selection: Selection, _ options: ChangeOptions, settings: Settings
 
     let isChosen = if case .set = selection { true } else { false }
     let request = RenderRequest(paths: destinations, effect: effect, seconds: seconds,
-                                layout: options.layout(over: settings.layout), isChosen: isChosen)
+                                angle: options.angle ?? settings.angle, layout: options.layout(over: settings.layout),
+                                isChosen: isChosen)
     if options.dryRun {
         for path in Set(destinations.values) {
             _ = try decodeImage(path, filling: pixelSize(displays(showing: path)))
@@ -377,7 +378,9 @@ func run(_ command: Command) throws {
         let settings = try loadSettings()
         let seconds = try validDuration(settings.duration)
         let screens = try connectedScreens()
-        runApp(timeout: .seconds(20 + 4 * seconds)) { try await demo(settings, screens: screens, seconds: seconds) }
+        // Each effect is followed by a pause of one second.
+        let timeout = Duration.seconds(20 + Double(Effect.allCases.count) * (seconds + 1))
+        runApp(timeout: timeout) { try await demo(settings, screens: screens, seconds: seconds) }
     case .preview:
         connectApp(.regular)
         let settings = try loadSettings()

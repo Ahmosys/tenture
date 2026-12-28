@@ -1,11 +1,11 @@
 import Foundation
 
 /// Animations that reveal a new wallpaper.
-package enum Effect: String, CaseIterable, Codable, Sendable { case grow, wipe, slide, fade }
+package enum Effect: String, CaseIterable, Codable, Sendable { case grow, outer, wipe, wave, slide, fade }
 
 /// An effect, or a random one chosen at each change.
 package enum Transition: String, SettingsChoice {
-    case random, grow, wipe, slide, fade
+    case random, grow, outer, wipe, wave, slide, fade
 
     /// Return the effect to play.
     ///
@@ -33,6 +33,8 @@ package struct ChangeOptions: Equatable {
     package var transition: Transition?
     /// Length of the transition in seconds.
     package var duration: Double?
+    /// Direction of `wipe` and `wave` in degrees.
+    package var angle: Double?
     /// How the image is adapted to the screen.
     package var scaling: Scaling?
     /// Part of the image to keep visible.
@@ -82,7 +84,8 @@ package enum Command: Equatable {
     /// Help text.
     package static let usage = """
     tenture random [--collection NAME] | next | previous | pick | set PATH
-            [--transition grow|wipe|slide|fade|random] [--duration 0.1...5] [--dry-run]
+            [--transition grow|outer|wipe|wave|slide|fade|random] [--angle 0...360]
+            [--duration 0.1...5] [--dry-run]
             [--scaling fill|fit|stretch] [--anchor center|top|top-left|left|...]
             [--display cursor|NAME|ID]
     tenture list [--collection NAME] | current | history | check | demo | preview
@@ -95,8 +98,8 @@ package enum Command: Equatable {
 
     /// Parse the arguments that follow the executable name. No argument means `preview`.
     ///
-    /// - Throws: `TentureError.usage` for an unknown command or option, `.invalidDuration` or `.invalidInterval` for a
-    ///   value out of range.
+    /// - Throws: `TentureError.usage` for an unknown command or option, `.invalidDuration`, `.invalidAngle` or
+    ///   `.invalidInterval` for a value out of range.
     package init(arguments: [String]) throws(TentureError) {
         var rest = arguments[...]
         let name = rest.popFirst() ?? "preview"
@@ -198,6 +201,9 @@ package enum Command: Equatable {
             case "--collection" where allowed: collection = value
             case "--transition": options.transition = try transition(value)
             case "--duration": options.duration = try duration(value)
+            case "--angle":
+                guard let angle = Double(value) else { throw .usage }
+                options.angle = try validAngle(angle)
             case "--scaling":
                 guard let scaling = Scaling(rawValue: value) else { throw .usage }
                 options.scaling = scaling
@@ -228,4 +234,10 @@ package enum Command: Equatable {
 package func validDuration(_ seconds: Double) throws(TentureError) -> Double {
     guard (0.1...5).contains(seconds) else { throw .invalidDuration(seconds) }
     return seconds
+}
+
+/// Return the angle, or throw when it is outside 0 to 360 degrees.
+package func validAngle(_ degrees: Double) throws(TentureError) -> Double {
+    guard (0...360).contains(degrees) else { throw .invalidAngle(degrees) }
+    return degrees
 }

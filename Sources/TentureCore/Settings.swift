@@ -28,6 +28,8 @@ package struct Settings: Codable {
     package var transition = Transition.random
     /// Length of the transition in seconds, from 0.1 to 5.
     package var duration = 1.1
+    /// Direction of `wipe` and `wave` in degrees, clockwise from left to right.
+    package var angle = 0.0
     /// Whether the resident also updates the hidden macOS wallpaper. `nil` means yes.
     package var syncNative: Bool?
     /// Whether the resident starts when the user logs in. `nil` means no.
@@ -63,6 +65,10 @@ package struct Settings: Codable {
         duration = try values.decodeIfPresent(Double.self, forKey: .duration) ?? duration
         do { _ = try validDuration(duration) } catch {
             throw DecodingError.dataCorruptedError(forKey: .duration, in: values, debugDescription: error.localizedDescription)
+        }
+        angle = try values.decodeIfPresent(Double.self, forKey: .angle) ?? angle
+        do { _ = try validAngle(angle) } catch {
+            throw DecodingError.dataCorruptedError(forKey: .angle, in: values, debugDescription: error.localizedDescription)
         }
         mode = try values.decodeIfPresent(WallpaperMode.self, forKey: .mode)
         syncNative = try values.decodeIfPresent(Bool.self, forKey: .syncNative)

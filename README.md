@@ -4,11 +4,11 @@
 
 Animated wallpaper changes for macOS, from the command line or a keyboard-driven picker.
 
-![The four transitions, one after the other: grow, wipe, slide and fade](docs/transitions.gif)
+![The six transitions, one after the other: grow, outer, wipe, wave, slide and fade](docs/transitions.gif)
 
 Tenture picks an image from a folder and reveals it on your screens with a transition, in the spirit of [awww](https://codeberg.org/LGFae/awww) on Linux. *Tenture* is French for a wall hanging.
 
-- **Transitions**: `grow` (a circle opening from the pointer), `wipe`, `slide` and `fade`
+- **Transitions**: `grow` (a circle opening from the pointer), `outer` (a circle closing on it), `wipe`, `wave`, `slide` and `fade`
 - **Random without repeats**: every image is shown once before any comes back
 - **History**: go back to earlier wallpapers, even after a restart
 - **Picker**: a searchable grid of thumbnails with a folder filter, driven from the keyboard
@@ -91,7 +91,8 @@ To update, run `tenture stop`, `git pull`, build again, then run `tenture start`
 
 | Options of these commands | |
 |---|---|
-| `--transition NAME` | `grow`, `wipe`, `slide`, `fade` or `random` |
+| `--transition NAME` | `grow`, `outer`, `wipe`, `wave`, `slide`, `fade` or `random` |
+| `--angle DEGREES` | Direction of `wipe` and `wave`, from 0 to 360 |
 | `--duration SECONDS` | From 0.1 to 5 |
 | `--scaling NAME`, `--anchor NAME` | [Placement](docs/guide.md#placement) of this image |
 | `--display NAME` | Change [one screen](docs/guide.md#several-screens) only: `cursor`, or a name such as `dell` |
@@ -125,6 +126,7 @@ Settings are in `~/.config/tenture/config.json`, where comments are allowed. [co
 | `exclude` | `[]` | Top-level folders to ignore |
 | `transition` | `"random"` | Transition of a change |
 | `duration` | `1.1` | Length of the transition, in seconds |
+| `angle` | `0` | Direction of `wipe` and `wave` in degrees, clockwise: `0` goes right, `90` down |
 | `mode` | not set | `"resident"` or `"native"` |
 | `syncNative` | `true` | Also update the macOS wallpaper in resident mode |
 | `launchAtLogin` | `false` | Start the resident at login |

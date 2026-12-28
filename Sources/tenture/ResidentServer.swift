@@ -89,7 +89,7 @@ private final class Desktop {
         for (id, path) in request.paths { shown[id] = Shown(path: path, image: images[path]!, layout: request.layout) }
         let replaced = old.filter { image in !shown.values.contains { $0.image === image } }
         let changing = stages.filter { request.paths[$0.screen.displayID] != nil }
-        Stage.transition(changing, effect: request.effect, seconds: request.seconds, layout: request.layout,
+        Stage.transition(changing, effect: request.effect, seconds: request.seconds, angle: request.angle, layout: request.layout,
                          image: { images[request.paths[$0.screen.displayID]!]! }) {
             done()
             self.scheduleNativeSync()

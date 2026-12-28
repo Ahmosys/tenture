@@ -11,17 +11,20 @@ package struct RenderRequest: Codable, Equatable, Sendable {
     package let effect: Effect
     /// Length of the animation.
     package let seconds: Double
+    /// Direction of `wipe` and `wave` in degrees.
+    package let angle: Double
     /// Placement of the images on the screens.
     package let layout: Layout
     /// Whether the user chose this very image, which then pauses the automatic changes.
     package let isChosen: Bool
 
     /// Create a request.
-    package init(paths: Snapshot, effect: Effect, seconds: Double, layout: Layout = Layout(),
-                 isChosen: Bool = false) {
+    package init(paths: Snapshot, effect: Effect, seconds: Double, angle: Double = 0,
+                 layout: Layout = Layout(), isChosen: Bool = false) {
         self.paths = paths
         self.effect = effect
         self.seconds = seconds
+        self.angle = angle
         self.layout = layout
         self.isChosen = isChosen
     }

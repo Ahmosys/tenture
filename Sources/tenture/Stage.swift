@@ -135,12 +135,13 @@ final class Stage {
     ///
     /// - Parameters:
     ///   - stages: Stages to animate.
-    ///   - effect: Animation to play. `.grow` starts from the pointer.
+    ///   - effect: Animation to play. `.grow` starts from the pointer, and `.outer` ends there.
     ///   - seconds: Length of the animation.
+    ///   - angle: Direction of `.wipe` and `.wave` in degrees.
     ///   - layout: Placement of the wallpapers.
     ///   - image: Returns the wallpaper of a stage.
     ///   - done: Runs once all stages have finished and their old layers are gone.
-    static func transition(_ stages: [Stage], effect: Effect, seconds: Double, layout: Layout,
+    static func transition(_ stages: [Stage], effect: Effect, seconds: Double, angle: Double, layout: Layout,
                            image: (Stage) -> any LayerImage, done: @escaping () -> Void) {
         let covered = stages.compactMap(\.current)
         let cursor = NSEvent.mouseLocation
@@ -154,39 +155,50 @@ final class Stage {
             done()
         }
         for stage in stages {
-            stage.reveal(stage.addLayer(image(stage), layout), effect: effect, seconds: seconds, cursor: cursor)
+            stage.reveal(stage.addLayer(image(stage), layout), effect: effect, seconds: seconds, angle: angle, cursor: cursor)
         }
         CATransaction.commit()
     }
 
     /// Attach the animation of an effect to a new layer.
     ///
-    /// - Parameter cursor: Pointer location in screen coordinates. `.grow` uses the center when it is on another screen.
-    private func reveal(_ next: CALayer, effect: Effect, seconds: Double, cursor: CGPoint) {
+    /// - Parameters:
+    ///   - angle: Direction of `.wipe` and `.wave` in degrees.
+    ///   - cursor: Pointer location in screen coordinates. `.grow` and `.outer` use the center when it is on another
+    ///     screen.
+    private func reveal(_ next: CALayer, effect: Effect, seconds: Double, angle: Double, cursor: CGPoint) {
         let bounds = root.bounds
         switch effect {
         case .fade:
             animate(next, "opacity", from: 0, to: 1, seconds: seconds)
         case .slide:
             animate(next, "position.x", from: -bounds.midX, to: bounds.midX, seconds: seconds)
-        case .wipe:
-            let mask = CALayer()
-            mask.backgroundColor = CGColor.white
+        case .wipe, .wave:
+            let sweep = Sweep(across: bounds.size, angle: angle, isWavy: effect == .wave)
+            let mask = CAShapeLayer()
             mask.frame = bounds
+            mask.path = sweep.path
             next.mask = mask
-            animate(mask, "position.x", from: -bounds.midX, to: bounds.midX, seconds: seconds)
-        case .grow:
+            let start = CGPoint(x: bounds.midX + sweep.start.width, y: bounds.midY + sweep.start.height)
+            animate(mask, "position", from: start, to: mask.position, seconds: seconds)
+        case .grow, .outer:
             let local = window.convertPoint(fromScreen: cursor)
             let p = bounds.contains(local) ? local : CGPoint(x: bounds.midX, y: bounds.midY)
             let radius = hypot(max(p.x, bounds.width - p.x), max(p.y, bounds.height - p.y)) + 1
-            func circle(_ r: CGFloat) -> CGPath {
-                CGPath(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r), transform: nil)
+            /// Return a circle around the pointer, or for `.outer` everything around it.
+            func shape(_ r: CGFloat) -> CGPath {
+                let path = CGMutablePath()
+                if effect == .outer { path.addRect(bounds.insetBy(dx: -2 * radius, dy: -2 * radius)) }
+                path.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+                return path
             }
+            let (start, end) = effect == .outer ? (radius, 0.1) : (0.1, radius)
             let mask = CAShapeLayer()
             mask.frame = bounds
-            mask.path = circle(radius)
+            mask.fillRule = .evenOdd
+            mask.path = shape(end)
             next.mask = mask
-            animate(mask, "path", from: circle(0.1), to: circle(radius), seconds: seconds)
+            animate(mask, "path", from: shape(start), to: shape(end), seconds: seconds)
         }
     }
 

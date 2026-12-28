@@ -39,6 +39,7 @@ struct SchemaTests {
             #expect(try Set(#require(properties[key]?["enum"] as? [String])) == Set(values), "\(key)")
         }
         #expect(properties["duration"]?["minimum"] as? Double == 0.1 && properties["duration"]?["maximum"] as? Double == 5)
+        #expect(properties["angle"]?["minimum"] as? Double == 0 && properties["angle"]?["maximum"] as? Double == 360)
 
         let interval = try #require((schema["definitions"] as? [String: Object])?["interval"])
         let pattern = try Regex(#require(interval["pattern"] as? String))

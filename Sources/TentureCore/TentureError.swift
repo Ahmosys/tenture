@@ -6,6 +6,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
     case unreadable(path: String, reason: String)
     case cannotDecode(path: String)
     case invalidDuration(Double)
+    case invalidAngle(Double)
     case invalidInterval(String)
     case noDifferentWallpaper
     case noEarlierWallpaper
@@ -29,6 +30,7 @@ package enum TentureError: Error, Equatable, LocalizedError {
         case .unreadable(let path, let reason): "Cannot read \(path): \(reason)"
         case .cannotDecode(let path): "Cannot decode \(path)"
         case .invalidDuration(let value): "Duration \(value) is outside 0.1...5 seconds"
+        case .invalidAngle(let value): "Angle \(value) is outside 0...360 degrees"
         case .invalidInterval(let value): "\"\(value)\" is not an interval from 10s to 7d, such as 30s, 10m or 1h30m"
         case .noDifferentWallpaper: "No different wallpaper available"
         case .noEarlierWallpaper: "No earlier wallpaper available"

@@ -53,6 +53,7 @@ In **native mode** there is no resident. The command covers the desktop with its
 | `Slideshow` | Order, interval, clocks and pauses of the automatic changes |
 | `Displays` | Description of a screen, choice of `--display`, and groups of screens |
 | `Layout` | Placement of an image on a screen |
+| `Sweep` | Shape and direction of the edge of `wipe` and `wave` |
 | `Images`, `PreparedImage`, `Thumbnails` | Decode images, and keep the next one, the previous one and the thumbnails on disk |
 | `JPEG` | Decode large JPEG files with VideoToolbox. ImageIO decodes the other images |
 | `EarlyDecoder` | Decodes the image selected in the picker before the user confirms |

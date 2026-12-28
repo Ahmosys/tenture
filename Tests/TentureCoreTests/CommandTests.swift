@@ -28,6 +28,8 @@ struct CommandTests {
          .change(.set(URL(fileURLWithPath: "/a.png")), ChangeOptions(transition: .wipe, duration: 2))),
         (["set", "/a.png", "--duration", "0.3"],
          .change(.set(URL(fileURLWithPath: "/a.png")), ChangeOptions(duration: 0.3))),
+        (["random", "--transition", "wave", "--angle", "45"],
+         .change(.random(collection: nil), ChangeOptions(transition: .wave, angle: 45))),
         (["next", "--display", "cursor"], .change(.next, ChangeOptions(display: .cursor))),
         (["pick", "--display", "Built-in"], .change(.pick, ChangeOptions(display: .named("Built-in")))),
     ] as [([String], Command)])
@@ -38,6 +40,7 @@ struct CommandTests {
     @Test(arguments: [
         ["foo"], ["mode", "foo"], ["login", "maybe"], ["login", "on", "extra"], ["next", "--collection", "a"], ["auto", "5", "extra"], ["auto", "5", "--display", "dell"], ["auto", "pause", "--display"], ["auto", "pause", "extra"], ["advance"], ["set"], ["status", "extra"], ["previous", "--collection", "a"],
         ["random", "--transition"], ["next", "--display"], ["random", "--transition", "spin"], ["random", "--duration", "abc"],
+        ["random", "--angle"], ["random", "--angle", "left"],
     ])
     func rejects(arguments: [String]) {
         #expect(throws: TentureError.usage) { try Command(arguments: arguments) }
@@ -55,5 +58,10 @@ struct CommandTests {
     @Test(arguments: ["0", "6", "nan"])
     func `duration must stay in range`(value: String) {
         #expect(throws: TentureError.self) { try Command(arguments: ["random", "--duration", value]) }
+    }
+
+    @Test(arguments: ["-1", "361", "nan"])
+    func `angle must stay in range`(value: String) {
+        #expect(throws: TentureError.self) { try Command(arguments: ["random", "--angle", value]) }
     }
 }

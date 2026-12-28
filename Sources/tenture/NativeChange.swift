@@ -48,7 +48,7 @@ func changeNatively(_ request: RenderRequest, from current: Snapshot, screens: [
     let uncovered = stages.filter { !$0.isCovered }
     willAnimate()
     await withCheckedContinuation { continuation in
-        Stage.transition(stages, effect: request.effect, seconds: request.seconds, layout: layout,
+        Stage.transition(stages, effect: request.effect, seconds: request.seconds, angle: request.angle, layout: layout,
                          image: { destinations[$0.screen.displayID]! }) { continuation.resume() }
         CATransaction.flush()
         covered.forEach(applyNative)

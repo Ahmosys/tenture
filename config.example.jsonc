@@ -11,11 +11,16 @@
   // Top-level folders of "directory" to ignore, such as ["phone", "avatars"]. `set` can still use them.
   "exclude": [],
 
-  // Animation of a change: "grow", "wipe", "slide", "fade", or "random" for a different one each time.
+  // Animation of a change: "grow", "outer", "wipe", "wave", "slide", "fade", or "random" for a different one
+  // each time.
   "transition": "random",
 
   // Length of the animation in seconds, from 0.1 to 5.
   "duration": 1.1,
+
+  // Direction of "wipe" and "wave" in degrees, from 0 to 360, clockwise: 0 goes right, 90 down, 180 left and 270 up.
+  // 45 goes to the bottom right.
+  "angle": 0,
 
   // Who draws the wallpaper. Also set by `tenture mode`.
   //   "resident": a background process, for smooth animations.
